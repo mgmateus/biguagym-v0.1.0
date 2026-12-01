@@ -404,3 +404,26 @@ Causas e correções (sem simulador; `pytest tests` → 220 passed):
   - cluster1 ocioso (20 CPUs, 62 GB, 2× V100S), mas o home é local (`/dev/sdd3`, 97% cheio, 56 GB livres) e não tem
     venv/biguasim/mundo/repositório meus.
 - Nada lançado. Decisão levada ao usuário: preparar o cluster1, esperar o cluster2 ou forçar o Unreal na GPU 1.
+
+## 2026-12-01 (tarde) — lançamento no cluster1 e no 2titancluster (pedido do usuário: "Lança no cluster 1 e no cluster principal")
+- 2titancluster (login, partição `titan`): 2× TITAN RTX 24 GB, 16 CPUs, 62 GB, home NVMe com 1,1 TB livres, mesmo caminho
+  `/home/users/teteu`. Instalação copiada do cluster2 por `srun ... tar` (`tools/copiar_entre_nos.sh`): 43 GB em 21 min
+  (o mundo SkyDive 1.1.0 ocupa 36 GB em disco, não 11).
+- Smoke no titan: com `CUDA_VISIBLE_DEVICES=1` (o que a fila e o `smoke_ram_cluster.sh` fazem) o Unreal sai em < 1 s com
+  "Vulkan device creation failed" e o biguasim dá "Timed out waiting for binary to load"; com `=0`, ou sem mexer,
+  funciona (6,05–6,2 passos/s no `-v1`). O Slurm sobrescreve a variável passada ao `srun`; é preciso defini-la dentro do
+  job. `goto_v1_5m.sbatch` passou a usar `GPUS=0` (`5c6d96d`).
+- Jobs 2681 e 2682 no titan (seeds 0 1 2): a seed 0 falhou 2× ao abrir o simulador de avaliação no passo 0 (semáforo de
+  30 s); as seeds 1 e 2 treinaram ~6–8 min e morreram juntas às 14:19 com
+  `FileNotFoundError: /dev/shm/HOLODECK_MEM..._DynamicsSensor_sensor_data`. Causa: `systemd-logind` com `RemoveIPC=yes`
+  (padrão; `Linger=no`) apaga a memória compartilhada e os semáforos do usuário quando a última sessão de login dele no
+  nó termina; às 14:18:39 terminou a cópia para o cluster1 que rodava em segundo plano numa sessão ssh minha no titan.
+  Jobs do Slurm não são sessões do logind. Como a conta `teteu` também é usada pela sessão tcc no login, qualquer
+  treino com o BiguaSim no titan corre esse risco. `loginctl enable-linger` não foi feito (mudança persistente num servidor
+  compartilhado; bloqueado pela permissão). Pastas guardadas: `treinos/cluster/goto_v1_5m_tentativa1_2681` e
+  `goto_v1_5m_titan_job2682_shm_apagado` (no titan).
+- `lancar_goto_v1_5m.sh` (`4d5a0bf`): até 3 tentativas por seed quando a fila termina com erro em menos de 30 min
+  (pasta guardada como `sN.falhaT`), registro em `goto_v1_5m/lancamento.log`. Testado com uma fila falsa no notebook.
+- cluster1: home 97% cheio (56 GB livres) → venv, biguasim e mundo em `/var/tmp/teteu_bigua` (disco raiz local, 198 GB
+  livres) com links simbólicos no home; repositório no home (~10 MB). Nenhuma sessão de login do `teteu` no nó. Smoke de
+  100 passos do `-v1` ok (3,87 passos/s). Job 2707 (`sbatch -p v100 -w cluster1 ... "0 1 2"`) lançado às 14:2x.
