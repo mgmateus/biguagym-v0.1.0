@@ -389,3 +389,18 @@ Causas e correções (sem simulador; `pytest tests` → 220 passed):
   Biguagym" (projeto Hydrone, taigac3.furg.br, kanban, In progress, atribuída ao usuário), pelo Chrome com o login feito
   pelo usuário. Conteúdo: ambientes Goto prontos (-v0/-v1/-v2), correção do giro/avanço, BiguaSim 1.1.0 validado no
   cluster2, piloto 20k (-v1 ok, -v2 com vazamento do sonar), próximos passos e riscos. Status não alterado.
+
+## 2026-12-01 — tentativa de lançar as 5 seeds × 5M do -v1 (aprovado: "pode lançar pelo pc do lab")
+
+- Lançador `treinos/cluster/lancar_goto_v1_5m.sh` (`bf729ab`): uma fila por seed, em paralelo; o CSV de curva de cada
+  fila começa com uma linha marcadora (episode −1) da seed s−1 completa, para o `seed_curves` escolher a seed s sem
+  alterar código. Testado no notebook com o `logger.seed_curves` real: s=0→0, 1→1, 4→4; `curva_externa_pronta` ok.
+- Lab: reiniciado (up 6h51 às 12:20); nenhum terminal aberto (abri um novo); containers da tcc de pé (abl_*, sac_gold_ppo_*).
+- Cluster agora com Slurm (login `2titancluster`, partição `v100` = cluster1 + cluster2, `SelectTypeParameters=CR_CPU`,
+  memória não é reservada). Ssh direto no nó não é o caminho (usar `srun`/`sbatch` pelo login).
+  - cluster2 `mix`: job 2583 do usuário `lawson` (8 CPUs, gpu:1, pede 64 GB) há 1 dia + 2584–2586 pendentes por
+    dependência. Uso real: ~10 GB de RAM (53 GB disponíveis), **GPU 0 com 29,4/32 GB e 100%**, GPU 1 vazia. Como o
+    Unreal renderiza sempre na GPU 0 (~2 GB por simulador, 2 por run), nenhum run do -v1 cabe sem risco para o job dele.
+  - cluster1 ocioso (20 CPUs, 62 GB, 2× V100S), mas o home é local (`/dev/sdd3`, 97% cheio, 56 GB livres) e não tem
+    venv/biguasim/mundo/repositório meus.
+- Nada lançado. Decisão levada ao usuário: preparar o cluster1, esperar o cluster2 ou forçar o Unreal na GPU 1.
