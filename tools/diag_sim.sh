@@ -4,10 +4,10 @@
 W=$HOME/.local/share/biguasim/1.1.0/worlds/SkyDive
 echo "== $(hostname) $(date +%T)"
 ls -la "$W/Linux" | head; B=$(find "$W/Linux" -path '*Binaries/Linux/*' -type f -perm -u+x | head -3); echo "binários: $B"
-B=$(echo "$B" | grep -m1 Holodeck || echo "$B" | head -1)
+B=$W/Linux/Biguasim/Binaries/Linux/Holodeck
 echo "== saída do smoke"; grep -v '^ *$' "$HOME/biguagym-v0.1.0/smoke_results/titan/saida_HydroneGotoPilares-v1.log" | grep -vi warn | tail -6 | cut -c1-200
 echo "== ldd (faltando)"; ldd "$B" 2>&1 | grep -i 'not found' | head
-echo "== vulkan"; ls /usr/share/vulkan/icd.d/ /etc/vulkan/icd.d/ 2>&1; ldconfig -p | grep -i -E 'libvulkan|libGLX_nvidia' | head -3
+echo "== vulkan"; ls /usr/share/vulkan/icd.d/ /etc/vulkan/icd.d/ 2>&1; /sbin/ldconfig -p | grep -i -E 'libvulkan|libGLX_nvidia' | head -3
 echo "== rodando $B por ${SEG:-25} s"
 timeout -k 5 "${SEG:-25}" "$B" -RenderOffscreen -nosound 2>&1 | grep -v '^\s*$' | tail -15 | cut -c1-200
 L=$(ls -t "$W"/Linux/*/Saved/Logs/*.log 2>/dev/null | head -1); echo "== log $L"
