@@ -9,7 +9,7 @@ echo "== saída do smoke"; grep -v '^ *$' "$HOME/biguagym-v0.1.0/smoke_results/t
 echo "== ldd (faltando)"; ldd "$B" 2>&1 | grep -i 'not found' | head
 echo "== vulkan"; ls /usr/share/vulkan/icd.d/ /etc/vulkan/icd.d/ 2>&1; /sbin/ldconfig -p | grep -i -E 'libvulkan|libGLX_nvidia' | head -3
 echo "== rodando $B por ${SEG:-25} s"
-timeout -k 5 "${SEG:-25}" "$B" -RenderOffscreen -nosound 2>&1 | grep -v '^\s*$' | tail -15 | cut -c1-200
+timeout -k 5 "${SEG:-25}" "$B" ${ARGS:--RenderOffscreen -nosound} 2>&1 | grep -v '^\s*$' | tail -15 | cut -c1-200
 L=$(ls -t "$W"/Linux/*/Saved/Logs/*.log 2>/dev/null | head -1); echo "== log $L"
 [ -n "$L" ] && grep -i -E 'error|fail|vulkan|fatal|signal|rhi' "$L" | head -20 | cut -c1-200
 echo FIM_DIAG
