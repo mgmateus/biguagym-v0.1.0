@@ -41,3 +41,5 @@ for s in $SEEDS; do
 done
 echo "$(date +%T) disponível $(free -m | awk '/^Mem:/{print $7}') MB; simuladores $(pgrep -c -f '[B]inaries/Linux/Holodeck')"
 echo FIM_LANCAMENTO
+# Dentro de um job do Slurm (goto_v1_5m.sbatch) o job acaba quando este script sai e o Slurm mata as filas: esperar.
+if [ "${AGUARDAR:-0}" = 1 ]; then wait; echo "$(date +%F_%T) FIM_FILAS"; fi
