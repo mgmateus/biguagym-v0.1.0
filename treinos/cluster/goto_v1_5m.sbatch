@@ -3,7 +3,8 @@
 # Pede as 2 GPUs do nó. GPUS=0 por padrão: no 2titancluster (driver 535) o Unreal não cria o dispositivo Vulkan quando o
 # processo tem CUDA_VISIBLE_DEVICES=1 ("Vulkan device creation failed", testado em 2026-12-01); com 0 funciona. Assim o
 # PyTorch e o Unreal ficam na GPU 0.
-# Uso (no login):  sbatch -p titan -w 2titancluster treinos/cluster/goto_v1_5m.sbatch "0 1 2"
+# Uso (no login):  sbatch -p titan -w 2titancluster treinos/cluster/goto_v1_5m.sbatch "1 2"
+#                  sbatch -p v100 -w cluster1 treinos/cluster/goto_v1_5m.sbatch "0 3 4"
 #SBATCH -J goto_v1_5m
 #SBATCH -c 12
 #SBATCH --gres=gpu:2
