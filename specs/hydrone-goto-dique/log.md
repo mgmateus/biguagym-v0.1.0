@@ -378,3 +378,14 @@ Causas e correções (sem simulador; `pytest tests` → 220 passed):
   20k passos); ~2,3 passos/s contando abertura e avaliações. Perdas finitas (último: A_LOSS −2,96, CR_LOSS 0,0035,
   CU_LOSS 0,40). Ao fim: 0 simuladores (o "1" do `pgrep -c -f` era o próprio `bash -c`), GPUs com 0 MiB, 62,5 GB disponíveis.
   `estado.csv` do `-v2`: exit 143 (o meu kill das 04:41), 57 min.
+
+## 2026-12-01 — situação dos treinos e card no Taiga da FURG
+
+- Treinos: nada novo desde o piloto de 2026-11-24. Nenhum run de 5M lançado (aguarda decisão do usuário). O cluster2 e o
+  lab não respondem do notebook fora da rede da FURG (`ssh -J teteu@10.230.108.173 ...` → "Connection timed out during
+  banner exchange"). Pela sessão `tcc`: os jobs 2571–2575 (teste_5m_ours) terminaram até 30/11 e ela não tem nada no
+  cluster2; no lab ficaram os containers `abl_*` (treinos concluídos).
+- Taiga (pedido do usuário): comentário de progresso na user story #1695 "Rodar,monitorar e validar os ambientes do
+  Biguagym" (projeto Hydrone, taigac3.furg.br, kanban, In progress, atribuída ao usuário), pelo Chrome com o login feito
+  pelo usuário. Conteúdo: ambientes Goto prontos (-v0/-v1/-v2), correção do giro/avanço, BiguaSim 1.1.0 validado no
+  cluster2, piloto 20k (-v1 ok, -v2 com vazamento do sonar), próximos passos e riscos. Status não alterado.
