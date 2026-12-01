@@ -17,7 +17,7 @@ PART_ORIGEM=${PART_ORIGEM:-v100}
 DESTINO=${DESTINO:?defina DESTINO (nome do nó ou "local")}
 PART_DESTINO=${PART_DESTINO:-v100}
 ITENS=${ITENS:-"venv-biguagym biguasim biguagym-v0.1.0 .local/share/biguasim/1.1.0"}
-EXCLUIR=(--exclude=biguagym-v0.1.0/treinos/cluster/piloto_goto --exclude=biguagym-v0.1.0/smoke_results
+EXCLUIR=(--exclude=biguagym-v0.1.0/treinos/cluster/piloto_goto --exclude="biguagym-v0.1.0/treinos/cluster/goto_v1_5m*" --exclude=biguagym-v0.1.0/smoke_results
          --exclude=.local/share/biguasim/1.1.0/worlds/SkyDive/Linux/Biguasim/Saved)
 
 DEST_BASE=${DEST_BASE:-$HOME}
