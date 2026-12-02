@@ -441,3 +441,19 @@ Causas e correções (sem simulador; `pytest tests` → 220 passed):
   retomada de checkpoint.
 - cluster2 e 2titancluster estão ociosos (a fila do lawson terminou).
 - Nada alterado nos treinos; decisão levada ao usuário.
+
+## 2026-12-02 (noite) — plano do relançamento (decisão do usuário: corrigir o vazamento e relançar 5 seeds × 1M passos, na configuração paralela mais rápida)
+- Spec `vazamento-simulador`: requisitos revistos para o biguasim 1.1.0 e o código do Goto (commit `3e5726e` na
+  branch `spec/vazamento-simulador`), em rascunho, aguardando aprovação. Perguntas em aberto: base da branch do
+  submódulo (`spec/rotacao-hydrone` em vez de `testes-ambientes`) e o `self.rng` fixo em 42 (as 5 seeds sorteiam os
+  mesmos alvos).
+- Causa provável da lentidão do job 2707 (1,05 passos/s por seed): `GPUS=0` no `goto_v1_5m.sbatch` (por causa do
+  Vulkan no titan) põe o PyTorch dos 3 runs na GPU 0, junto com os 9 simuladores; a GPU 1 do cluster1 está a 0%.
+  No piloto do cluster2 (novembro, `GPUS=1`: PyTorch na GPU 1, Unreal na GPU 0) o `-v1` + cuprl fazia ~2,5 passos/s
+  já atualizando o agente. A falha de Vulkan com `CUDA_VISIBLE_DEVICES=1` só apareceu no titan.
+- `treinos/cluster/bench_paralelo.sbatch` (novo): para N em `NS` (padrão 1 2 3), roda N seeds juntas por 2500 passos
+  (`learning_starts=500`, avaliação só no passo 0, ou seja, 2 simuladores por run, como depois da correção) e amostra a cada
+  30 s o último passo da curva de cada seed; o resumo dá passos/s por seed depois do passo 1000 e os dias para 1M.
+  Testado só o resumo, com dados falsos (o lab caiu às ~18:43 e é o único caminho até o cluster). Para rodar no cluster2
+  (ocioso): `sbatch -p v100 -w cluster2 treinos/cluster/bench_paralelo.sbatch` (~1,5 h) e, se o job 2707 já tiver sido
+  cancelado, `NS="3" GPUS=0` no cluster1 para comparar.
