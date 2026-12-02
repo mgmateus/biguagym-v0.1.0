@@ -427,3 +427,17 @@ Causas e correções (sem simulador; `pytest tests` → 220 passed):
 - cluster1: home 97% cheio (56 GB livres) → venv, biguasim e mundo em `/var/tmp/teteu_bigua` (disco raiz local, 198 GB
   livres) com links simbólicos no home; repositório no home (~10 MB). Nenhuma sessão de login do `teteu` no nó. Smoke de
   100 passos do `-v1` ok (3,87 passos/s). Job 2707 (`sbatch -p v100 -w cluster1 ... "0 1 2"`) lançado às 14:2x.
+
+## 2026-12-02 16:52 — status do job 2707 (cluster1, seeds 0 1 2 do `-v1`): vazamento do simulador de avaliação
+- Job rodando há 1d02h24. Curvas: s0 651 episódios / passo 99 909; s1 653 / 99 874; s2 634 / 99 860 (≈1,05 passos/s por
+  seed, não os ~2,5 medidos nos primeiros 10 min → 5M levaria ~55 dias). Recompensa por episódio ≈ −1,0 (ainda sem
+  aprendizado visível), ~150 passos por episódio. Nenhum `Traceback`/`error` nos `saida.log`.
+- 9 processos Holodeck (3 por run.py): treino e avaliação abertos em 01/12 14:29–14:33 e um terceiro aberto hoje
+  08:13–08:20, na avaliação dos 100k passos. O simulador da avaliação do passo 0 continua vivo: é o vazamento de
+  `BiguaGymEnv.close()` (só `del self._env`), que a spec `vazamento-simulador` descreve mas nunca passou dos requisitos.
+  O lançamento usou `eval_freq=100000` (padrão do `config.yaml`, `EXTRA` vazio) → 50 avaliações em 5M, cada uma deixando
+  um simulador (~2 GB de RAM e ~2,8 GB de VRAM). Hoje: GPU 0 com 23,1/32 GB a 97%, RAM disponível 18 GB. Na avaliação
+  dos 200k (≈ amanhã à tarde) a GPU 0 deve passar de ~31 GB; o treino provavelmente cai entre 200k e 300k passos, e sem
+  retomada de checkpoint.
+- cluster2 e 2titancluster estão ociosos (a fila do lawson terminou).
+- Nada alterado nos treinos; decisão levada ao usuário.
