@@ -122,3 +122,7 @@ processos órfãos (regra 3).
    `default_rng(seed=42)` (`base_env.py:517`) e nunca re-semeado. Ou seja, as 5 seeds treinariam com a
    **mesma sequência de alvos**, e a variação entre seeds viria só do agente e do simulador. Corrigir antes de
    relançar (outra spec, `seeds-ambiente`) ou aceitar e registrar?
+   **Decisão (2026-12-03, delegada pelo usuário): manter `default_rng(42)` e registrar.** Os outros 8 ambientes do artigo já
+   foram treinados assim; mudar só no Goto deixaria o protocolo diferente entre ambientes. A variação entre seeds vem
+   do agente (inicialização, exploração) e do simulador. Registrar no texto do artigo. Corrigir para todos fica como
+   trabalho futuro (spec `seeds-ambiente`).
