@@ -467,3 +467,11 @@ Causas e correções (sem simulador; `pytest tests` → 220 passed):
 - Estado do job 2707 desconhecido (se o cluster1 também caiu, os 3 runs morreram; sem retomada). O benchmark
   `bench_paralelo.sbatch` não foi submetido. `git pull` feito no login (`2aedf7b`).
 - Precisa do administrador do cluster para subir o `slurmctld` (e o `slurmd` do login).
+
+## 2026-12-03 — correção da velocidade do job 2707
+- O CSV de curva só é gravado em cada avaliação (`logger.flush_curve` em `workspace.py`, a cada `eval_freq`). O último
+  ponto lido em 02/12 às 16:52 (passo 99 909) era o da avaliação dos 100k passos (~08:13), não o passo daquela hora.
+  Velocidade real: ~100k passos em 17,7 h = **~1,57 passos/s por seed** (3 seeds no cluster1, tudo na GPU 0), e não
+  1,05. Com essa base, 1M passos ≈ 7,4 dias na configuração antiga; as estimativas do benchmark ficam para a medição.
+- Requisitos da spec `vazamento-simulador` aprovados (`37c1d6f`). Spec nova `retomada-treino` (requisitos em
+  rascunho, branch `spec/retomada-treino`) para checkpoint completo e retomada depois de quedas de energia.
