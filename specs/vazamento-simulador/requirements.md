@@ -116,6 +116,7 @@ processos órfãos (regra 3).
    hoje), e então levá-lo para a `spec/rotacao-hydrone` (R7). O regulamento pede criar a branch da spec a
    partir da `testes-ambientes`, mas a `testes-ambientes` não tem o Goto e não serve para o teste do R7.
    Posso usar essa base?
+   **Resposta do usuário (2026-12-03): sim.**
 3. **Achado (fora de escopo, mas importa para o relançamento):** `run.py:157` faz `env.reset(seed=idx)`,
    mas o sorteio de alvos do Goto (`biguagym/core/goto.py:320–323`) usa `self.rng`, criado com
    `default_rng(seed=42)` (`base_env.py:517`) e nunca re-semeado. Ou seja, as 5 seeds treinariam com a
