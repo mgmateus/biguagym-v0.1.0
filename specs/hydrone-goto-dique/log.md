@@ -457,3 +457,13 @@ Causas e correções (sem simulador; `pytest tests` → 220 passed):
   Testado só o resumo, com dados falsos (o lab caiu às ~18:43 e é o único caminho até o cluster). Para rodar no cluster2
   (ocioso): `sbatch -p v100 -w cluster2 treinos/cluster/bench_paralelo.sbatch` (~1,5 h) e, se o job 2707 já tiver sido
   cancelado, `NS="3" GPUS=0` no cluster1 para comparar.
+
+## 2026-12-02 22:46 — Slurm fora depois da queda de ~17:32
+- O PC do lab travou ~17:32 e voltou às 19:55; o login 2titancluster também reiniciou às 19:55 (provável queda de
+  energia). No boot, `slurmctld.service` falhou (`status=1/FAILURE`, 19:55:57) e o `slurmd` do login também:
+  `scontrol ping` → "Slurmctld(primary) at 2titancluster is DOWN"; `squeue`/`srun`/`sbatch` → "Unable to contact slurm
+  controller". O `slurmctld.log` só é legível pelo usuário `slurm`; ssh do login aos nós é recusado
+  (`Permission denied (publickey,password)`). cluster1 e cluster2 respondem a ping.
+- Estado do job 2707 desconhecido (se o cluster1 também caiu, os 3 runs morreram; sem retomada). O benchmark
+  `bench_paralelo.sbatch` não foi submetido. `git pull` feito no login (`2aedf7b`).
+- Precisa do administrador do cluster para subir o `slurmctld` (e o `slurmd` do login).
