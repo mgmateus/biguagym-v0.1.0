@@ -1,4 +1,4 @@
-Status: rascunho
+Status: aprovado
 
 # retomada-treino — Requisitos
 
@@ -62,7 +62,7 @@ de um treino sem interrupção, perdendo no máximo o trecho desde o último che
 ## Requisitos
 
 - **R1 — checkpoint periódico.** QUANDO o passo de treino é múltiplo de `checkpoint_freq` (novo parâmetro do
-  `config.yaml`; padrão proposto: 25 000; `0` desliga), O SISTEMA DEVE gravar em `<logs_path>/.../run_<seed>/checkpoint/`
+  `config.yaml`; padrão: 250 000, decisão do usuário em 2026-12-03; `0` desliga), O SISTEMA DEVE gravar em `<logs_path>/.../run_<seed>/checkpoint/`
   um checkpoint completo com:
   - todas as redes (incluindo as redes-alvo), os otimizadores e os parâmetros aprendidos fora das redes
     (`log_alpha` do CUPRL/SAC);
@@ -93,8 +93,8 @@ de um treino sem interrupção, perdendo no máximo o trecho desde o último che
   ELES DEVEM retomar os runs que ficaram com `.rodando` (sem processo vivo) ou `.erro` por morte do processo, e as
   seeds cujas pastas já existem e não estão `.ok`, sem reescrever `runs.csv` nem a linha de marcação da curva.
 - **R9 — custo.** QUANDO o checkpoint é gravado, O SISTEMA DEVE registrar no log de treino o tamanho e o tempo da
-  gravação. A gravação não deve passar de ~1% do tempo de treino entre dois checkpoints (por exemplo, < 2 min a cada
-  25k passos ≈ 4 h).
+  gravação. A gravação não deve passar de ~1% do tempo de treino entre dois checkpoints (com 250k passos a 1,5–2 passos/s há
+  ~35–46 h entre checkpoints; na prática, a meta é < 5 min por gravação).
 - **R10 — agentes.** Os requisitos R1–R7 valem para CUPRL e para os agentes off-policy (TD3, SAC, DDPG), pelos
   runners `CuprlRunner` e `OffPolicyRunner` (`src/agents/runner.py`).
 
@@ -133,7 +133,12 @@ do simulador (regra 3) e matar só os que eu abri.
 
 1. **Frequência do checkpoint:** 25 000 passos (~4 h a 1,5–2 passos/s) é um bom equilíbrio entre perder trabalho e o
    custo de gravar alguns GB? Ou prefere por tempo (por exemplo, a cada 2 h)?
+   **Resposta do usuário (2026-12-03): a cada 250 000 passos** (padrão de `checkpoint_freq`). Num run de 1M são 3
+   checkpoints intermediários (250k, 500k, 750k); uma queda perde no máximo ~250k passos (~1,5–2 dias).
 2. **Ordem com a `vazamento-simulador`:** as duas mexem em `workspace.py` e `run.py`. Proposta: terminar a
    `vazamento-simulador` primeiro e criar a `retomada-treino` em cima dela, para não ter conflito.
+   **Resposta do usuário (2026-12-03): sim**, a `retomada-treino` é feita em cima da `vazamento-simulador`.
 3. **PPO fora do escopo:** algum treino longo do artigo vai usar PPO? Se sim, incluo o `PPORunner` (retomar na
    fronteira de um rollout).
+   **Resposta do usuário (2026-12-03): não.** Os treinos do artigo que precisam disso são os 2 ambientes do Hydrone
+   (`-v1` + cuprl, `-v2` + td3); PPO continua fora do escopo.
