@@ -7,7 +7,7 @@ de treino e `HydroneGotoPilares-v0` + td3. A T8 é no cluster2 e depende do Slur
 passos (regra 2). Depois de cada tarefa que abre o simulador: conferir órfãos (`ps aux | grep -i -E
 "biguasim|holodeck|unreal"`, regra 3) e registrar no `specs/vazamento-simulador/log.md`.
 
-- [ ] T1 — Preparar as branches (R7)
+- [x] T1 — Preparar as branches (R7)
   - Repositório (worktree `.claude/worktrees/vazamento-simulador`, branch `spec/vazamento-simulador`): merge da
     `spec/rotacao-hydrone`, sem reescrever o histórico publicado.
   - Submódulo `biguagym`: criar a branch `spec/vazamento-simulador` a partir da `spec/rotacao-hydrone` dele (`364ba77`).
