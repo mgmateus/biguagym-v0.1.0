@@ -13,3 +13,24 @@
   - `git merge-base --is-ancestor spec/rotacao-hydrone HEAD && echo ok` → `ok`;
   - `git -C biguagym log --oneline -1` → `364ba77`.
 - Nenhum simulador aberto nesta tarefa.
+
+## 2026-12-05 — T2: ferramentas de teste (R2, R4)
+
+- Novos: `tools/monitor_sim.sh <saida.csv> [intervalo=10]` (grava `hora,processos_holodeck,vram_mb`;
+  `pgrep -c -f '[B]inaries/Linux/Holodeck'` e a soma de `memory.used` do `nvidia-smi`) e `tools/teste_close.py
+  [--env HydroneGotoPilares-v0]` (`gym.make` → `close()` → `close()`, e `close()` num objeto sem `_env`; imprime os
+  processos Holodeck a cada passo; sai com 1 se algum passo lançar exceção).
+- Desvio pequeno do texto da tarefa: o objeto sem `_env` é criado com `__new__` da **classe concreta**
+  (`type(env.unwrapped)`), porque a `BiguaGymEnv` é abstrata e o `__new__` dela recusaria criar o objeto. O teste
+  continua sendo o do R2 (construção que nunca chegou a criar `_env`).
+- Verificação:
+  - `bash -n tools/monitor_sim.sh` → ok;
+  - `timeout 25 bash tools/monitor_sim.sh x.csv` → 3 linhas, 0 processos;
+  - `python -c "import ast; ast.parse(open('tools/teste_close.py').read())"` → sem erro.
+- **Problema encontrado:** na 1ª rodada o monitor gravou VRAM = 0. O `nvidia-smi` do notebook falha com
+  `Failed to initialize NVML: Driver/library version mismatch` (módulo do kernel 580.178.04; bibliotecas 580.196.07,
+  instaladas pela atualização automática de 2026-12-05 06:14, sem reiniciar; o mesmo aconteceu no lab), e o `awk`
+  somava a linha de erro como 0. Correção: se o `nvidia-smi` falhar, o monitor grava `-1`. Nova rodada → 3 linhas
+  `0,-1`.
+- **Bloqueio para as T3–T6:** sem reiniciar o notebook, o torch não vê a GPU e o simulador (Vulkan) provavelmente não
+  abre; também não há como medir a VRAM. É preciso reiniciar o notebook antes da T3.

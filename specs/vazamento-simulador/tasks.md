@@ -16,7 +16,7 @@ passos (regra 2). Depois de cada tarefa que abre o simulador: conferir órfãos 
     `git merge-base --is-ancestor spec/rotacao-hydrone HEAD && echo ok` → `ok`;
     `git -C biguagym log --oneline -1` → `364ba77`.
 
-- [ ] T2 — Ferramentas de teste: `tools/monitor_sim.sh` e `tools/teste_close.py` (R2, R4)
+- [x] T2 — Ferramentas de teste: `tools/monitor_sim.sh` e `tools/teste_close.py` (R2, R4)
   - `monitor_sim.sh <saida.csv> [intervalo]`: a cada 10 s, grava `hora, nº de processos Holodeck, VRAM usada (MB)`.
   - `teste_close.py`: `gym.make` → `close()` → `close()`; e `close()` num `BiguaGymEnv` criado com `__new__` (sem
     `_env`). Imprime o nº de processos Holodeck antes e depois.
