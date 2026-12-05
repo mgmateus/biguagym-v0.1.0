@@ -475,3 +475,11 @@ Causas e correções (sem simulador; `pytest tests` → 220 passed):
   1,05. Com essa base, 1M passos ≈ 7,4 dias na configuração antiga; as estimativas do benchmark ficam para a medição.
 - Requisitos da spec `vazamento-simulador` aprovados (`37c1d6f`). Spec nova `retomada-treino` (requisitos em
   rascunho, branch `spec/retomada-treino`) para checkpoint completo e retomada depois de quedas de energia.
+
+## 2026-12-05 19:42 — Slurm de volta; job 2707 perdido na queda de energia
+
+- Pelo lab (janela Terminator própria): `systemctl is-active slurmctld` → `active`; `sinfo` → titan e v100 (cluster1, cluster2) `idle`; `squeue` vazio.
+- `sacct -j 2707` → `COMPLETED`, início/fim 2026-12-03 17:45:53/55 (2 s): é só o registro sendo fechado quando o Slurm religou, não um fim real.
+- cluster1 (`uptime`: up 2 dias 23:46, ou seja, reiniciou em 02/12 ~19:56): 0 processos Holodeck. Último passo gravado na curva: s0 99909, s1 99874, s2 99860 (a curva só é gravada a cada avaliação, de 100k em 100k; não há checkpoint). Os ~1,5 dia de treino depois dos 100k foram perdidos.
+- Conclusão: não há treino do Goto rodando. As curvas até 100k ficam como referência; o relançamento (5 seeds × 1M) espera a correção do vazamento (spec `vazamento-simulador`) e, de preferência, a retomada (`retomada-treino`).
+- Alerta no lab: o Ubuntu avisa "Storage Device Problems" no SSD `/dev/nvme0n1` (SM2P41C8-512GC5), "likely to fail soon". Avisado à sessão tcc.
