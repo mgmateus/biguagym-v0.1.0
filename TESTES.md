@@ -775,3 +775,1093 @@ física do BlueBoat alterada (guinada, amortecimento, ganhos). Para voltar: `git
 - Não foram enviados: o ponteiro do submódulo, a branch `testes-ambientes` do submódulo (`32698e5`) e a
   `testes-biguagym` do biguasim.
 - Esta seção foi escrita depois do push e commitada num commit à parte ("TESTES.md: registro do commit e do push"), sem amend, porque o commit anterior já estava no remoto.
+
+## Taiga — sprint 1 (2026-09-30)
+- Acesso de leitura pela API (`api.taiga.io`), projeto "Artigo BiguaGym" (`teteu-artigo-biguagym`, id 1808212), Sprint 1
+  (id 533840, 2026-09-30 → 2026-10-07): 4 user stories e 21 tasks. Token em `~/.config/taiga/token`, nunca impresso.
+  A primeira tentativa deu HTTP 401 porque o token estava salvo entre aspas; as aspas foram removidas só no comando, sem alterar o arquivo.
+- **Alteração no quadro (pedido explícito do usuário):** `PATCH /tasks/{id}` com status Closed (9015410) nas tasks
+  **#4, #5, #6, #7, #8** (US #2, ambiente de execução) e **#12** (medir steps/s). Todas responderam HTTP 200 e ficaram `Closed`.
+  Evidência de cada uma nas seções da Etapa 1, do venv e da Etapa 3/4 deste arquivo.
+- Consequência: a US #2 passou a `is_closed = true`, porque todas as tasks estão fechadas, mas a coluna de status dela
+  continua "New". Não foi alterada.
+- Pendências apontadas ao usuário: #11 foi fechada no quadro, mas o DjiMatriceLand-v0 rodou sem viewer, e o píer e o
+  landing pad não aparecem nos frames.
+- Memória criada: `taiga-acesso` (caminho do token, ids e regras de uso da API).
+
+## Planilha de ambientes e movimentos do BlueBoat (2026-09-30)
+- Pedido do usuário: tabela com todos os ambientes, separada em v0/v1/v2, e outra com os movimentos do BlueBoat.
+  O usuário estimou 52 ambientes; são **54** (20 v0, 20 v1, 14 v2).
+- Arquivo novo: **`docs/ambientes_biguagym.xlsx`** (pasta `docs/` criada). Abas:
+  - `Resumo`: contagem veículo × versão e status do smoke test por versão (fórmulas `COUNTIF`/`SUM`), com legenda e notas.
+  - `v0_estado`, `v1_pixels`, `v2_distancia`: uma linha por ambiente, com veículo, domínio, tarefa, descrição, classe,
+    controle, spawn, máx. passos, observação e dimensão, sensores, dimensão/faixa da ação (com o patch 32698e5),
+    status/detalhe do smoke test e observações.
+  - `Movimentos BlueBoat`: 23 movimentos em 4 modos de controle + percursos (8, seno, random, spiral, plataforma
+    móvel), com comando, o que faz, resultado medido, situação e pasta de evidência.
+- Fonte dos dados: `gym.registry` (extraído com o venv, sem simulador), `core/environments.py` e as medições deste arquivo.
+  Gerada por `gera_planilha.py` (scratchpad) com o openpyxl do Python do sistema (o `venv-biguagym` não tem openpyxl;
+  nada foi instalado).
+- Recalculo: o `recalc.py` do skill de planilhas não rodou (o LibreOffice via snap não cria perfil no /tmp). Em vez
+  disso, a planilha foi marcada com `fullCalcOnLoad` (recalcula ao abrir) e as fórmulas foram conferidas em Python:
+  totais 20/20/14 = 54; status ok 6, erro 1, esperado falhar 13, não testado 34.
+- Inconsistências do `register.py` registradas na planilha: Torpedo TrajectoryFollower v0/v1 usam `cmd_motor_speeds` e
+  z = 0 (os outros Torpedo usam `cmd_rudders_sterns_motor_speed` e z = −0.2); HydroneNav-v2 com spawn z = −1 (v0/v1: z = 0).
+
+## Proposta dos 10 ambientes para o artigo (2026-10-01) — aguardando decisão do usuário (task #42 no Taiga)
+- O `train_routines.yaml` não define 10 ambientes: lista os 20 v0 (TD3/PPO) e HydroneNav-v1/v2 (SAC/DDPG/CUPRL).
+- Critérios: cobrir domínios e tarefas; comparar sensores mudando só v0/v1/v2 no mesmo veículo e tarefa; preferir o que já rodou.
+- Proposta: DjiMatriceNav-v0, DjiMatriceLand-v0, DjiMatriceTrajectoryFollower-v0, BlueBoatNav-v0,
+  BlueBoatTrajectoryFollower-v0, BlueROV2Nav-v0, BlueROV2Dock-v0, HydroneNav-v0, HydroneNav-v2, HydroneNav-v1.
+  Plano B, se o Hydrone não funcionar na versão nova: BlueBoatNav-v2, BlueBoatNav-v1 e BlueROV2TrajectoryFollower-v0.
+- Fora: BlueROVHeavy (crash, redundante), Torpedo (registro inconsistente, não testado), Hover (trivial), Land-v2 (multiagente).
+- Custo estimado: 3 M passos por algoritmo ≈ 42 h a 20 passos/s, mais resets; TD3 + PPO ≈ 90–100 h.
+- Usuário vai avaliar os ambientes e decidir.
+
+### Decisão: os 10 ambientes do artigo (2026-10-01)
+- **Decisão do usuário:** usar os 10 ambientes propostos acima, como o essencial para começar. O usuário considera 10
+  pouco para cobrir tudo, mas aceita como ponto de partida.
+  1. DjiMatriceNav-v0 · 2. DjiMatriceLand-v0 · 3. DjiMatriceTrajectoryFollower-v0 · 4. BlueBoatNav-v0 ·
+  5. BlueBoatTrajectoryFollower-v0 · 6. BlueROV2Nav-v0 · 7. BlueROV2Dock-v0 · 8. HydroneNav-v0 · 9. HydroneNav-v2 · 10. HydroneNav-v1
+- Dependências: 8–10 precisam da versão nova do simulador (Hydrone sem dinâmica no 1.0.0); o 10 (pixels) precisa
+  também da correção do `PixelStack` (Etapa 6). Plano B: BlueBoatNav-v2, BlueBoatNav-v1, BlueROV2TrajectoryFollower-v0.
+- Smoke test ainda não feito em: DjiMatriceNav-v0, DjiMatriceTrajectoryFollower-v0 e os 3 Hydrone.
+- Sobre o orçamento de 100k passos (explicado ao usuário): não é para medir convergência, e sim (1) mostrar que os
+  ambientes são aprendíveis contra a política aleatória, (2) comparar algoritmos e sensores com o mesmo orçamento
+  (eficiência amostral, como no Atari/DMControl 100k) e (3) servir de linha de base. Convergência só em poucos
+  ambientes, com runs mais longas. Antes do lote completo: versão nova, correção do vazamento do `close()` e um piloto
+  de 1 seed com ~20–30k passos por ambiente. Nenhum treino sem aprovação (regra 2).
+
+## Vídeo das rotinas do BlueBoat (2026-10-01)
+- Pedido do usuário: "salve o vídeo de um teste que mostre as trajetórias de todas as rotinas do blueboat", antes do
+  próximo smoke test.
+- Fechar a task #42 no Taiga (pedido do usuário) **não foi possível**: o token salvo expirou em 2026-09-30 20:46.
+  Fica pendente até o usuário gerar um token novo.
+- `~/biguasim` foi trocado para `testes-biguagym` (`53ad1f9d`) só durante a gravação e depois voltou para a `sitl-test` (`b0c6685e`).
+- Arquivo novo: **`tools/video_rotinas_blueboat.py`** (script de teste; não altera o `smoke_test.py`, só importa
+  `parse_program` e `PathFollower`). Cada quadro tem, lado a lado, a câmera do simulador (`CameraView` 960×540, com
+  rotina, segmento, ação, t, v, yaw e z) e a vista de cima (trajetória, rumo, alvo atual e referência no 8/seno, grade de
+  1 m). Cada rotina começa com uma vinheta de 1.5 s. 20 fps = tempo real. Encerra cada simulador com `__on_exit__()`.
+- Teste curto: `--only cmd_vel` (420 passos, 21 s); quadros conferidos visualmente.
+- Comando: `/home/teteu/venv-biguagym/bin/python tools/video_rotinas_blueboat.py` (log em `smoke_results/video_rotinas.log`);
+  `exit=0`, 0 processos do simulador no fim.
+- **Saída: `smoke_results/videos/blueboat_rotinas.mp4`** — 4 min 03 s, 1500×540, H.264, 20 fps, 44.5 MB. Gráficos do
+  8 e do seno em `smoke_results/videos/{oito,seno}/trajetoria.png`.
+
+| Rotina | Controle | Passos | Resultado |
+|---|---|---|---|
+| Motores diretos | cmd_motor_speeds | 600 | parado, frente lenta/rápida, ré, giros e curva |
+| Curvas longas | cmd_motor_speeds | 720 | círculos à esquerda e à direita |
+| Velocidade | cmd_vel | 420 | 1 m/s, 2 m/s, ré |
+| Velocidade + guinada | cmd_vel_yaw | 400 | girar, reto, curva |
+| Ir até pontos | cmd_pos_yaw | 600 | 3 alvos |
+| Percurso em 8 | cmd_pos_yaw (pure pursuit) | 1036 | completo; desvio médio 0.40 m, máx 1.29 m, 74% a <0.5 m (igual a `oito_p3`: simulação determinística) |
+| Seno | cmd_pos_yaw (pure pursuit) | 868 | completo; desvio médio 0.28 m, máx 0.59 m, 85% a <0.5 m (igual a `seno_p3`) |
+
+## Etapa 4 (continuação) e v1/v2 — ambientes restantes sem Hydrone (2026-10-01)
+- Pedido do usuário: smoke test de todos os ambientes que faltavam, exceto o Hydrone (sem versão nova do simulador).
+  BlueROVHeavy também ficou de fora: o crash do Unreal já estava confirmado e cada ambiente travaria até o timeout.
+- `~/biguasim` foi trocado para `testes-biguagym` (`53ad1f9d`) durante os lotes e depois voltou para a `sitl-test` (`b0c6685e`).
+- Comandos (log em `smoke_results/lotes_restantes.log`), cada lote numa pasta com o seu `resumo.csv`:
+  - `smoke_test.py --all --filter v0 --filter DjiMatrice,Torpedo --steps 200 --frame-every 100 --timeout 600 --out smoke_results/lote_v0`
+  - `... --filter v1 --filter DjiMatrice,BlueBoat,BlueROV2,Torpedo ... --out smoke_results/lote_v1`
+  - `... --filter v2 --filter DjiMatrice,BlueBoat,BlueROV2,Torpedo ... --out smoke_results/lote_v2`
+  - 0 processos do simulador ao fim de cada lote.
+
+| Lote | Resultado | Falhas |
+|---|---|---|
+| v0 (7) | **6/7 ok**: DjiMatrice Hover/Land/Nav/Trajectory (19.8 steps/s; obs 19/39; ação 4), TorpedoDock/Nav (20 steps/s; ação 5) | TorpedoTrajectoryFollower-v0 |
+| v1 (12) | **11/12 ok**: todos com obs `rgb: 9×84×84`, 19.4–19.9 steps/s (a câmera não deixa o simulador mais lento) | TorpedoTrajectoryFollower-v1 |
+| v2 (9) | **8/9 ok**: dimensões conferem com o esperado | DjiMatriceLand-v2 |
+
+Dimensões do v2 (esperado: aéreo +10, subaquático +100, superfície +110): DjiMatriceNav 29 ✅, DjiMatriceTrajectory 49 ✅,
+BlueBoatNav 129 ✅, BlueBoatTrajectory 149 ✅, BlueROV2Nav 119 ✅, BlueROV2Trajectory 139 ✅, TorpedoNav 119 ✅, TorpedoTrajectory 139 ✅.
+Nenhum NaN/inf; `obs_in_space` true em todos os que rodaram.
+
+### Problemas encontrados
+1. **TorpedoTrajectoryFollower v0 e v1 — erro de registro.** Traceback (final):
+   ```
+   File ".../biguasim/environments.py", line 635, in step
+     action = dynamics_model.step(state[agent_name], [cmds], dt)
+   File ".../biguasim/dynamics/base_model.py", line 157, in step
+     cmd_ctrl = torch.clip(
+   TypeError: clip() received an invalid combination of arguments - got (NoneType, Tensor, Tensor), ...
+   ```
+   Causa: `register.py` registra esses dois com `control_abstraction='cmd_motor_speeds'`, mas a dinâmica do TorpedoAUV
+   (`uuv.py:1350`, `get_cmd_motor_speeds`) só trata `cmd_rudders_sterns_motor_speed` e `cmd_depth_heading_rpm_surge`;
+   com outro modo, retorna `None`. **Correção proposta (não aplicada):** nos dois registros, usar
+   `control_abstraction='cmd_rudders_sterns_motor_speed'` e `location=[100, 100, -0.2]`, como no v2 e nos outros Torpedo.
+2. **DjiMatriceLand-v2 (cooperativo) — API ausente no biguasim 1.0.0:**
+   `environments.py:1546 _reset → self._env.move_agent('target_robot', ...)` →
+   `AttributeError: 'BiguaSimEnvironment' object has no attribute 'move_agent'`. Vale também para o HydroneLand-v2.
+   Mais uma diferença de API que provavelmente a 1.1.0 resolve.
+3. **Torpedo "congelado" (passa no smoke test, mas não se move).** Em todos os Torpedo que rodaram (Dock/Nav v0, v1 e v2),
+   a posição final é **igual** à inicial ([100.86, 100.03, -0.23]) e a recompensa é sempre 0. Ninguém conseguiria
+   treinar nesses ambientes. Ainda não foi investigado. Pistas: o `action_space` usa `low[0]`/`high[0]` = ±90 para as
+   5 dimensões (o rpm vai até ±1525); o spawn sai em x = 100.86, não em 100.
+4. **Sonar lento no BlueBoat e no BlueROV2 (v2).** Tempo médio por passo: BlueBoatNav-v2 **1732 ms** (p95 6975, máx 11575);
+   BlueROV2Nav-v2 **1393 ms** (máx 28 s); BlueBoatTrajectory-v2 308 ms; BlueROV2Trajectory-v2 274 ms. TorpedoNav/Trajectory-v2
+   (com sonar) ficam em 50 ms, mas o Torpedo não se move. Com o RangeFinder só (DjiMatrice v2), 20 steps/s normais.
+   - O que já se sabe: o sonar (`range.json`: `ProfilingSonar` a 20 Hz, `MultiPath: true`, 10×10 bins, 1–10 m) é a
+     diferença em relação ao v0. Nav e Trajectory do mesmo veículo fizeram **o mesmo percurso** (mesma posição final),
+     mas o Nav custou ~5× mais por passo; então não é só o que o sonar "enxerga". O desenho de debug também não explica:
+     o Trajectory desenha ~100 pontos por passo e o Nav, 1.
+   - Impacto: a ~0.6–0.7 steps/s, 100k passos levariam **~40–48 h por run**. Afeta o HydroneNav-v2 (um dos 10 do artigo,
+     também tem sonar).
+   - Proposta (não aplicada): diagnóstico dedicado. Medir o tempo por passo com `MultiPath: false` e com o sonar a
+     frequência menor, e repetir Nav × Trajectory com a mesma ação constante.
+
+### Situação dos 10 ambientes do artigo
+- Smoke test ok: DjiMatriceNav-v0, DjiMatriceLand-v0, DjiMatriceTrajectoryFollower-v0, BlueBoatNav-v0,
+  BlueBoatTrajectoryFollower-v0, BlueROV2Nav-v0, BlueROV2Dock-v0 (7/10).
+- Pendentes: HydroneNav-v0/v1/v2 (versão nova). Para o v2, o sonar lento é um risco de custo.
+
+### Taiga atualizado (2026-10-01)
+- Token novo salvo pelo usuário em `~/.config/taiga/token`. Pedido: "pode atualizar o taiga" (fechar a #42 com a lista e,
+  conforme oferecido, atualizar as tasks do smoke test).
+- A #42 já tinha sido fechada pelo próprio usuário, sem descrição nem comentário. Todas as alterações via `PATCH /tasks/{id}` com HTTP 200:
+  - **#42** (Selecionar os 10 ambientes): comentário com a tabela dos 10 ambientes, o plano B e o estado do smoke test. Continua Closed.
+  - **#13** (v0): comentário com os resultados (12 ok, erros de BlueROVHeavy e TorpedoTrajectoryFollower, Torpedo
+    congelado, Hydrone pendente). Continua In progress.
+  - **#14** (v2): New → **In progress**, com comentário (8/9 ok, dimensões conferidas, erro do Land-v2, sonar lento).
+  - **#15** (v1/Etapa 6): New → **In progress**, com comentário (11/12 ok; a comparação câmera × observação continua pendente).
+- Não alterada: #110, que o usuário renomeou para "Testar rotinas de movimento BlueBoat (Versão Simulador 1.1)".
+- Pedido seguinte do usuário: "nas tasks que já foram closed, coloque as informações, resultados e dados necessários
+  em cada uma". Comentário adicionado (`PATCH` com `comment`, todos HTTP 200, status inalterado) nas 9 tasks fechadas que
+  não tinham comentário: **#3** (clone e commits base), **#4** (branches dos 3 repositórios), **#5** (CLAUDE.md,
+  smoke_test.py e ferramentas criadas), **#6** (imports e versões do venv), **#7** (requirements, Python 3.12, biguasim
+  1.1.0 ausente), **#8** (GPU/VRAM e ~1.7 GB por simulador), **#10** (54 ids por versão e veículo, exceções),
+  **#11** (resultado do DjiMatriceLand-v0, com o aviso de que rodou sem viewer e de que píer e pad não aparecem),
+  **#12** (~20 steps/s, reset 2.2 s, exceção do sonar no v2). A #42 já tinha o comentário com a lista.
+
+## Etapa 5 / task #19 — reprodução do vazamento do simulador de avaliação (2026-10-02)
+
+### Taiga (pedido do usuário: "sim, pode fazer as duas")
+- Criadas na US #9 (status New, com descrição): **#111** sonar lento nos v2, **#112** Torpedo congelado,
+  **#113** registro do TorpedoTrajectoryFollower v0/v1.
+- **#19** → In progress. **Erro meu:** o primeiro PATCH usou um id deduzido pela sequência (9348388) em vez do id real
+  da lista e voltou **HTTP 403** ("You do not have permission"). Nada foi alterado: esse id não existe para o projeto
+  (GET → 404). Refeito com o id real (9348389) → HTTP 200.
+
+### Preparação
+- **Bloqueio novo:** `config/config.yaml` tem `override hydra/launcher: joblib`, mas o plugin `hydra-joblib-launcher` não
+  está instalado nem listado no `environment.yml` → `In 'hydra/config': Could not find 'hydra/launcher/joblib'`.
+  Contornado **sem instalar nada**, com `hydra/launcher=basic` na linha de comando (vale para uma run única; o multirun
+  com joblib continua quebrado).
+- **Risco evitado:** `seed_curves` lê o arquivo versionado `curves/td3-state-BlueBoatNav_v0.csv` (último `frame` 9600 ≥ 3000)
+  e começaria da seed 1. Com `runs=1`, **não treinaria nada**; em outro caso, o arquivo seria reescrito (linhas apagadas).
+  Por isso curvas e logs foram redirecionados para `smoke_results/repro_19/` (`curves_path`, `logs_path`).
+- `~/biguasim` foi trocado para `testes-biguagym` durante a run e depois voltou para a `sitl-test`.
+- Monitor `smoke_results/repro_19/monitor.sh`: a cada 10 s grava em `monitor.csv` os processos do simulador, a VRAM e a RAM.
+  Proteção: com VRAM ≥ 5700 MiB, encerra o grupo de processos da run.
+
+### Comando
+```
+python run.py hydra/launcher=basic env=BlueBoatNav-v0 agent=td3 num_train_steps=3000 eval_freq=500 num_eval_episodes=1 runs=1 agent.learning_starts=500 curves_path=smoke_results/repro_19/curves logs_path=smoke_results/repro_19/logs
+```
+
+### Resultado — **vazamento confirmado** (`smoke_results/repro_19/monitor.csv`, `run.log`)
+| t (s) | Simuladores reais | VRAM (MiB) | RAM dos simuladores (MiB) | Evento |
+|---|---|---|---|---|
+| 0 | 0 | 141 | — | início |
+| 10 | 1 | 1386 | 1386 | simulador de treino |
+| 20 | **2** | 2291 | 2870 | avaliação no passo 0 (`step % eval_freq == 0` inclui o 0) |
+| 71 | **3** | 3504 | 4110 | avaliação no passo 500 |
+| 131 | **4** | **5805** | 7008 | avaliação no passo 1000 → proteção disparou |
+
+(A coluna `procs_simulador` do CSV conta +1 em todas as linhas: um falso positivo do `pgrep -f`, que pegou o próprio
+shell da run, pid 17887, cuja linha de comando continha o padrão.)
+- **Cada avaliação abre um simulador novo (~1.2–2 GB de VRAM) e nenhum é fechado.** O `eval_env.close()` de
+  `Workspace.evaluate()` (`workspace.py:120`) só faz `del self._env`. Na RTX 3050, o limite chega na 3ª avaliação.
+  Com o padrão `eval_freq: 100000`, ao passo 800k seriam 9 simuladores: é o bug dos ~800k.
+- Laço de treino até ser interrompido: passo ~1000, episódios de treino e 2 avaliações (MR -8.85), vídeos `eval_*.mp4` gravados.
+
+### Problemas na própria reprodução (corrigidos)
+- **A proteção encerrou o grupo errado.** O `setsid` se bifurcou: o pid capturado (17887) era o processo de partida, e o
+  `run.py` virou o líder do grupo 17889. O `kill` no 17887 não pegou a run, que continuou com 4 simuladores
+  (5765 MiB). Encerrei manualmente o grupo **17889** (TERM, depois KILL; só processos iniciados por mim) →
+  0 processos do simulador, 0 `run.py`, VRAM em 147 MiB.
+- **Memória compartilhada órfã:** os simuladores mortos à força (sem `__on_exit__`) deixaram **52 entradas em `/dev/shm`**
+  (4 UUIDs × 11 segmentos `HOLODECK_MEM*` + 8 semáforos `sem.HOLODECK_SEMAPHORE_*`), 15 MB, todas criadas entre
+  14:56 e 14:58 (só desta run) e sem uso (`fuser` vazio). Removidas. É outro sintoma do mesmo problema: sem
+  `__on_exit__` / `client.unlink()`, a memória compartilhada também vaza.
+
+### Confirmação de passagem da task #23
+- A run sobrescreveu `crash.log` e `fault.log` na raiz (14:56): os logs anteriores (de 2026-09-28) se perderam.
+  Isso confirma o problema do modo `"w"` em `logger.py:56-61`.
+
+### Próximo passo
+- Abrir a spec **`vazamento-simulador`** (`/spec-requisitos`) com esta evidência: tasks #21 (close), #22 (um ambiente de
+  avaliação reutilizado), #24 (validação). E a spec `logs-por-run` para a #23.
+- Taiga: a #19 pode ser fechada com o resumo acima. O token expirou às 14:57, durante a run; fica pendente até ser renovado.
+
+## Onde vai rodar o treino (2026-10-02)
+- Decisão do usuário: os treinos do artigo vão rodar num **PC do laboratório**. O cluster fica para os experimentos do TCC.
+- Consequência: os resultados de código, lógica e física (dimensões, bugs, física do BlueBoat, mecanismo do vazamento)
+  valem lá também. Precisam ser **refeitos no PC do laboratório** os testes que dependem de hardware: instalação, GPU/VRAM
+  (quantos simuladores em paralelo), velocidade (inclusive o sonar), renderização da câmera (v1) e o teste com viewer da
+  #11. A validação da correção do vazamento (#24) também deve ser feita lá.
+- Atenção: os patches que fazem os ambientes rodarem (biguasim `testes-biguagym`, 4 commits; submódulo `32698e5`)
+  existem **só nesta máquina**. Para levá-los: esperar a versão nova do simulador ou exportar com `git format-patch`/`git bundle`.
+
+## Levar o ambiente para o PC do laboratório (2026-10-02/03)
+
+### Pacote em `~/leva` (no notebook, fora do repositório)
+- `biguasim.bundle` (429 MB): branches `testes-biguagym` (`53ad1f9d`) e `sitl-test` (`b0c6685e`), com `git bundle verify` ok.
+- `biguagym.bundle` (44 KB): `testes-ambientes` do submódulo (`32698e5`).
+- `SkyDive.tar.zst` (1,3 GB, md5 `bd371b063645adabe9ef38c13fdb5b6d`): o mundo com o patch do BlueBoat, comprimido de 18 GB.
+  Ficaram de fora os backups `_P_backups`, `_BASE_backups`, `Linux_pre_restauracao_pristina_*` e
+  `Linux_pacote_completo_quebrado_sem_mundo`. Quase todo o volume eram os JSON de octree
+  (`Octrees/Pier-Harbor`, 13,5 GB), que comprimem ~33× com zstd.
+- `skydive_manifest.txt`: os 978 arquivos do mundo com tamanhos (cópia em `setup/skydive_manifest.txt`).
+- O servidor de mundos do biguasim (`BACKEND_URL = https://10.228.0.40:8000/`, `packagemanager.py:23`) não
+  responde nem do notebook (timeout) nem do PC do lab ("No route to host"). Por isso o mundo é copiado.
+- Transferência para o PC do lab: pela transferência de arquivos do AnyDesk.
+
+### Tentativa com Docker: cancelada a pedido do usuário
+- Os arquivos ficaram em `~/leva/docker/`: base `nvidia/cuda:12.6.3-base-ubuntu24.04`, libs de Vulkan/X11, usuário
+  não-root, código e mundo como volumes.
+- 1º build: falhou no `evdev` (dependência do `pynput`), que compila do código-fonte e precisa de `gcc`,
+  `python3.12-dev` e `linux-libc-dev`.
+- 2º build: a imagem foi criada (13,3 GB), mas o disco do notebook encheu (6,7 GB livres, 99%).
+- Limpeza: `docker rmi biguagym:testes` + `docker builder prune --filter id=…` só nas entradas de cache criadas
+  pelo build de 2026-10-02, ~21 GB. O cache e as imagens dos outros projetos não foram tocados. Disco: 28 GB livres.
+  `~/leva/docker/` e `~/leva/patch_blueboat/` (redundante, o patch está no tar) foram apagados.
+
+### GitHub
+- Repositórios: `mgmateus/biguagym-v0.1.0` (público, escrita), `hydrone-furg/biguasim` (público, só leitura;
+  `b0c6685` e os 9 commits do ttszin só existem localmente), `hydrone-furg/biguagym` (público, maintain;
+  só o `32698e5` é local).
+- Criados os forks `ttszin/biguasim` e `ttszin/biguagym` (`gh repo fork`). **Ainda estão sem as branches de teste:**
+  o push delas e a troca da URL do submódulo para o fork foram bloqueados pelo controle de permissões do
+  Claude Code. Isso depende de decisão do usuário. O mundo também não foi enviado ao GitHub.
+- O `origin/sitl-test` do biguasim está em `66a1b931 v1.0.2` (2026-06-08). Não é a versão nova esperada.
+
+### `setup/instalar_pc_lab.sh` (novo)
+- Instala a partir de `~/leva`:
+  1. pré-requisitos;
+  2. submódulo no `32698e5` (do bundle);
+  3. `~/biguasim` no `53ad1f9d` (do bundle);
+  4. venv Python 3.12 (`python3.12` ou conda) com `requirements-venv.txt` + `pip install -e ~/biguasim --no-deps`;
+  5. extração do mundo com conferência de md5 e do manifest;
+  6. imports, CUDA e `smoke_test.py --list`.
+- Pode ser rodado de novo e não sobrescreve repositórios com alterações locais.
+- Decisão: é ferramenta de instalação, não altera ambiente nem agente, por isso não passou pelo fluxo de spec.
+- Teste no notebook (2026-10-03), com biguasim e venv em pastas temporárias, para não mexer em `~/biguasim` nem em
+  `~/venv-biguagym`; o mundo já instalado foi reaproveitado:
+  `env BIGUASIM=<tmp>/biguasim VENV=<tmp>/venv bash setup/instalar_pc_lab.sh`
+  - Resultado: `exit 0`. Submódulo `32698e5`, biguasim `53ad1f9d`, torch 2.7.1+cu126 com CUDA, mundo idêntico ao manifest,
+    54 ids.
+  - Smoke com essa instalação: `DjiMatriceLand-v0`, 50 passos, `status ok`, 19,62 steps/s, obs 19, ação 4,
+    `obs_in_space: true`. 0 processos do simulador no fim. Pastas temporárias apagadas.
+  - Não testado: a extração do `SkyDive.tar.zst`, porque não há espaço no notebook. O tar foi validado com
+    `zstd -t` e a listagem dele confere com o manifest (978 arquivos).
+
+### Push das branches nos forks (2026-10-03, autorizado pelo usuário: "pode fazer o push das branches nos forks")
+- `git -C ~/biguasim push git@github.com:ttszin/biguasim.git testes-biguagym` → `ttszin/biguasim` `testes-biguagym` = `53ad1f9d`.
+- `git -C biguagym push git@github.com:ttszin/biguagym.git testes-ambientes` → `ttszin/biguagym` `testes-ambientes` = `32698e5`.
+- Conferido com `git ls-remote`. Nada foi enviado aos repositórios dos autores (`hydrone-furg/*`).
+- O `.gitmodules` continua apontando para `hydrone-furg/biguagym`, e o `setup/instalar_pc_lab.sh` continua usando os
+  bundles de `~/leva`. O mundo não está no GitHub.
+
+### Submódulo e instalador apontando para os forks (2026-10-03, autorizado: "pode trocar a url do submódulo e adaptar o script")
+- `.gitmodules`: `url = https://github.com/ttszin/biguagym.git` e `branch = testes-ambientes`. O ponteiro do submódulo passou de
+  `a05e14b` para `32698e5`.
+- `setup/instalar_pc_lab.sh`:
+  - passo 2: agora usa `git submodule sync` + `update --init` (do fork);
+  - passo 3: clona `https://github.com/ttszin/biguasim.git` (`testes-biguagym`). Se `~/biguasim` já existe, faz fetch da
+    branch do fork sem trocar o `origin`;
+  - os bundles não são mais necessários; de `~/leva` só é usado o `SkyDive.tar.zst`.
+- Teste com um clone novo do commit numa pasta temporária (biguasim e venv também temporários): `exit 0`, submódulo vindo de
+  `ttszin/biguagym` em `32698e5`, biguasim de `ttszin/biguasim` em `53ad1f9d`, torch com CUDA, 54 ids.
+- Problema encontrado no teste: o aviso "mundo difere do manifest" vinha de `Linux/Biguasim/Saved/`, onde o simulador grava
+  logs e relatórios de crash a cada execução (`HolodeckLog.txt`, `CrashReportClient.ini`).
+  - Correção: `setup/skydive_manifest.txt` agora exclui `Saved/` (562 arquivos) e o script ignora essa pasta na comparação.
+  - Teste repetido: "mundo idêntico (562 arquivos)". Pastas temporárias apagadas.
+
+## Treinos de 100k passos, sem os ambientes do Hydrone (2026-10-05)
+Pedido do usuário: "coloque para rodar os 100k de steps de todos os 10 ambientes que conseguimos rodar, sem ser os do
+veiculo hydrone pois ainda não temos o simulador". Vale como a autorização da regra 2 para treinos > 5k passos.
+
+### Escolhas (feitas por mim; podem ser revistas)
+- **Máquina:** este notebook (RTX 3050 6 GB), a única a que tenho acesso. O plano era rodar no PC do lab.
+- **Ambientes (10):** os 7 da lista do artigo sem Hydrone (DjiMatriceNav-v0, DjiMatriceLand-v0,
+  DjiMatriceTrajectoryFollower-v0, BlueBoatNav-v0, BlueBoatTrajectoryFollower-v0, BlueROV2Nav-v0, BlueROV2Dock-v0) +
+  o plano B (BlueROV2TrajectoryFollower-v0, BlueBoatNav-v2, BlueBoatNav-v1).
+  - O **BlueBoatNav-v1 fica por último**: o bug do `np.resize` dos pixels (Etapa 6) ainda não foi corrigido, então esse
+    resultado não vale para o artigo até a spec `pipeline-pixels`.
+- **Agente e configuração:** TD3 com a config padrão (`learning_starts` 25000, `eval_freq` 100000, 5 episódios de
+  avaliação), 3 seeds (0, 1, 2). Ordem: seed 0 de todos os ambientes, depois seed 1, depois seed 2.
+- **Um processo `run.py` por seed** (`runs=s+1`; o seed vem do CSV da curva, ver `logger.seed_curves`). Motivo: o vazamento
+  do `close()` não foi corrigido (a spec `vazamento-simulador` está em rascunho). Cada processo acumula 3 simuladores:
+  treino, avaliação do passo 0 e avaliação final (~4 GB). Com `runs=3` num processo só, seriam 7, e os 6 GB estouram
+  (a reprodução da #19 chegou a 5805 MiB com 4 simuladores).
+- **Simulador:** `~/biguasim` foi mantido na `sitl-test` (é usado pelo venv do ArduPilot). Clonei a `testes-biguagym`
+  em `~/biguasim-treino` (`53ad1f9d`) e apontei só o `venv-biguagym` para ela
+  (`pip install -e ~/biguasim-treino --no-deps`). Para voltar: `pip install -e ~/biguasim --no-deps`.
+- **Checkout:** alinhada com o `origin/testes-ambientes` (`1fed5ad`; o `TESTES.md` local era idêntico ao início do
+  remoto). Submódulo no `32698e5`.
+
+### `treinos/fila_100k.sh` (novo)
+- Fila com retomada (marcador `.ok` por run; o seed s só roda se o s-1 terminou) e timeout por run.
+- Cada run tem `saida.log` próprio, e no fim são copiados o `crash.log`, o `fault.log` e o `run.log`, que o logger
+  sobrescreve (task #23).
+- No fim de cada run, encerra o que sobrou no grupo de processos do próprio run.
+- `monitor.csv` registra simuladores, VRAM e RAM a cada 60 s.
+- Saída em `treinos/100k/` (`estado.csv`, `curves/`, `logs/`, `runs/<amb>_s<seed>/`), fora do git.
+- Comando: `nohup setsid bash treinos/fila_100k.sh > treinos/100k/fila.log 2>&1 &`. Para parar:
+  `kill -TERM -$(cat treinos/100k/fila.pgid)` e o grupo em `runs/<run>/pgid`.
+
+### Primeira partida (15:33) e reinício (15:38)
+- 2 simuladores (treino + avaliação do passo 0), VRAM 3,5 GB, sem erros. A avaliação do passo 0 levou 16,5 s.
+- **Velocidade medida: ~3,8 passos/s** (406 → 636 passos em 60 s), não 20.
+  - Com ações aleatórias (até o passo 25k), os episódios do DjiMatriceNav duram ~8 passos, e cada reset do simulador é caro.
+  - Nesse ritmo, 100k passos levariam até ~7 h, e o timeout de 5 h encerraria o run.
+- Parei a fila (os dois grupos eram meus) aos 6 min, conferi 0 simuladores e VRAM em 144 MiB, subi o timeout para 12 h,
+  apaguei `treinos/100k` e reiniciei às 15:38.
+- **Estimativa de tempo:** entre ~1,5 h (se os episódios ficarem longos e o ritmo chegar a ~20 passos/s) e ~7 h por run.
+  São 30 runs: ~2 a ~9 dias no total. A primeira estimativa real sai quando o DjiMatriceNav-v0 seed 0 terminar.
+
+### Tela fechada: suspensão (2026-10-05, 16:21)
+- O usuário fechou a tela e o notebook **suspendeu**: o `monitor.csv` não tem amostras entre 16:10:20 e 16:20:41, e o
+  journal mostra `Operation 'suspend' finished` às 16:20:35.
+- Depois da volta, a fila, o run (`DjiMatriceNav-v0_s0`, 42 min de processo) e os 2 simuladores continuaram vivos, e o
+  treino seguiu avançando (6648 → 6705 passos), sem traceback. Perderam-se ~10 min. Ritmo médio: ~3,4 passos/s
+  (6623 passos em ~32 min ativos).
+- Atenção: o `timeout` de 12 h conta o relógio de parede, inclusive o tempo suspenso.
+- Correção, sem reiniciar a fila:
+  `systemd-inhibit --what=sleep:idle:handle-lid-switch --mode=block` num processo à parte (PID 14242), que dura enquanto
+  o grupo da fila existir. Confirmado em `systemd-inhibit --list`.
+  - Fechar a tela não suspende mais. Para liberar antes: `kill 14242`.
+  - O `fila_100k.sh` não foi alterado: editar um script bash em execução é arriscado. Num próximo início, rodar a fila
+    dentro do `systemd-inhibit`.
+
+### Ritmo depois do aprendizado começar (2026-10-05, 18:47)
+- `DjiMatriceNav-v0_s0` no passo 30.903 (episódio 4526), 3 h 08 min depois do início (~10 min suspenso).
+- Fase aleatória (0–25k): ~3,5 passos/s. Desde o passo 25k (as atualizações do TD3 começaram):
+  **~1,4 passos/s** (30.913 → 31.042 em 90 s, 40 episódios, ~3,2 passos por episódio).
+  - Os episódios ficaram mais curtos, e o tempo é dominado pelo reset (~2 s por episódio).
+- Projeção do run: faltam ~69k passos a 1,4/s ≈ 13–14 h, mas o **timeout de 12 h vence às ~03:38**, por volta do passo
+  ~75k. O run seria encerrado sem a avaliação final, e o seed não ficaria marcado como concluído (`.ok`).
+- Se os outros ambientes forem parecidos: ~15–17 h por run × 30 runs ≈ 3 semanas.
+- Pendente: decisão do usuário (timeout, número de seeds ou custo do reset).
+
+### Opção 1: reinício com timeout de 48 h e só a seed 0 (2026-10-05, 18:54)
+Pedido do usuário: "pode fazer a opção 1".
+- Parei a fila, o run `DjiMatriceNav-v0_s0` (no passo 31.495) e o inibidor (PID 14242). Todos eram meus.
+  Conferido: 0 processos, VRAM em 144 MiB.
+- A tentativa anterior foi guardada em `treinos/100k_tentativa1/` (3,7 MB: logs, curva parcial, monitor), fora do git.
+- `treinos/fila_100k.sh`:
+  - `SEEDS` padrão 3 → **1** (1ª etapa: seed 0 dos 10 ambientes; depois, `SEEDS=3` retoma e pula o que tem `.ok`);
+  - `TIMEOUT` 12 h → **48 h**;
+  - o `fila.pgid` agora grava o pgid real do grupo (`ps -o pgid= $$`), porque com o `systemd-inhibit` por fora o líder do
+    grupo é o inibidor;
+  - o comentário de uso foi atualizado.
+- Novo início, já sob o inibidor:
+  `nohup setsid systemd-inhibit --what=sleep:idle:handle-lid-switch --who="biguagym fila_100k" --why="treinos 100k" --mode=block bash treinos/fila_100k.sh > treinos/100k/fila.log 2>&1 &`
+  - Conferido: pgid 27470, inibidor ativo, run com `timeout -k 60 172800`, 2 simuladores, VRAM 3457 MiB, sem traceback.
+  - Para parar: `kill -TERM -$(cat treinos/100k/fila.pgid)` e o grupo em `runs/<run>/pgid`.
+- Estimativa: ~17 h para o DjiMatriceNav; ~1 semana para os 10 ambientes se forem parecidos.
+
+### 1º run completo: DjiMatriceNav-v0, seed 0 (2026-10-06)
+- `estado.csv`: início 2026-10-05 18:54:03, fim 2026-10-06 11:33:53 (**999 min ≈ 16,7 h**), `exit 0`, 0 processos restantes.
+  `.ok` criado, e o `DjiMatriceLand-v0_s0` começou às 11:33:53. Sem suspensões (o monitor não tem lacunas).
+- Avaliação (5 episódios): passo 0 MR −2,51 → final MR −1,56 (BR −1,51). Modelos em `logs/td3-state/DjiMatriceNav-v0/run_0/models`.
+- RAM: o simulador de treino cresceu até ~4,8 GB RSS (~250 MB/h; o de avaliação ficou em 1,9 GB). A RAM livre caiu de
+  8,8 para 4,8 GB. A memória volta no fim de cada run, então o crescimento não se acumula entre ambientes. Fica a observar
+  nos runs mais longos.
+- **Curva (média por faixa de 10k passos, `curves/td3-state-DjiMatriceNav_v0.csv`):**
+
+| passos | episódios | R médio | R máx | passos/episódio |
+|---|---|---|---|---|
+| 0–10k | 1228 | −2,71 | 1,79 | 8,1 |
+| 10–20k | 1244 | −2,71 | −0,66 | 8,0 |
+| 20–30k | 2107 | −2,10 | −0,68 | 4,8 |
+| 30–40k | 3243 | −1,69 | −0,76 | 3,1 |
+| 40k–100k | ~3240 por faixa | −1,69 a −1,71 | −0,21 a −1,04 | 3,1 |
+
+- **Política degenerada: o agente aprendeu a encerrar o episódio em ~3 passos.** A "melhora" do MR é só o episódio
+  terminar mais cedo. Ficou estável do passo 30k até o 100k.
+- Causa provável (leitura de `biguagym/core/environments.py`, `HoverEnv._reward` e `_step`; NavEnv herda as duas):
+  - a recompensa por passo é `exp(-2·dist)` (≈0 longe do alvo, que fica a até ~17 m) + `3·Δdist` − inclinação (até −3)
+    − giro de guinada;
+  - não há bônus por continuar vivo nem penalidade ao terminar;
+  - o episódio termina com |roll| ou |pitch| > 15° ou fora da área (±10 m);
+  - como a soma é quase sempre negativa, o retorno ótimo para o TD3 é cair o mais rápido possível (3 passos, −1,7 contra
+    −2,7 da política aleatória).
+  - O LandEnv e o TrajectoryEnv também herdam o `HoverEnv`, então podem ter o mesmo problema.
+- Também explica a lentidão: com episódios de 3 passos, o tempo vai quase todo para o reset (~2 s).
+- Não alterei nada. A fila continua. Corrigir a recompensa é mudança no ambiente (submódulo dos autores): precisa de spec e
+  de decisão do usuário/autores.
+
+## Preparação das runs para o cluster2 (2026-10-06)
+Pedido do usuário: "prepare todas as outras runs de v0,v1 e v2 para rodar no cluster2 sem ser as do hydrone pois ainda
+não temos".
+
+### Acesso
+- Pelo histórico do shell, o cluster2 é acessado com `ssh -J teteu@10.230.108.173 teteu@cluster2`, com jobs lançados por
+  `nohup` (não achei SLURM).
+- **Daqui não chego lá:** o host de salto não responde (`Connection timed out`; o notebook está na rede doméstica
+  192.168.0.x). Por isso tudo foi preparado localmente, sem testar no cluster2.
+
+### Lista de runs (`treinos/cluster/runs.csv`, 89 runs)
+- Dos 54 ids, 41 não são Hydrone. Desses, 30 são executáveis. Saem:
+  - os 8 `BlueROVHeavy*`: crash do Unreal, o binário não conhece o agente (seção BlueROVHeavy acima);
+  - `TorpedoTrajectoryFollower-v0/-v1`: `TypeError` no `clip()`;
+  - `DjiMatriceLand-v2`: `move_agent` ausente no biguasim 1.0.0.
+- 30 × 3 seeds = 90, menos o `DjiMatriceNav-v0` seed 0, que já foi feito no notebook = **89**.
+- Ordem: por seed. Dentro de cada seed, os v2 lentos vêm primeiro (BlueBoat/BlueROV2 Nav e TrajectoryFollower; sonar a
+  0,58–3,6 passos/s no smoke), depois os v1, depois os v0/v2 restantes.
+- **Agentes:** TD3 para v0/v2. **CUPRL para v1.**
+  - O TD3 não aceita observação `Dict`: `runner._box_shape` usa `space.shape`, que é `None` num `Dict`.
+  - O CUPRL é o agente de pixels do harness, mas o próprio código diz "should be validated on a real pixel env". O piloto
+    da verificação é o primeiro teste.
+
+### Problemas do harness para várias GPUs (contornados no lançador, sem mudar código)
+- `utils.gpu()` (`utils.py:27`) e o `biguasim.util.gpu()` escolhem a GPU com **menos** VRAM livre
+  (`sorted(...)[0]` sobre a % livre) e usam o índice do `nvidia-smi`, que ignora o `CUDA_VISIBLE_DEVICES`.
+  - Contorno: cada worker recebe no `PATH` um `nvidia-smi` falso (`nvidia-smi -i <gpu> "$@"`). Com ele, o `gpu()` devolve
+    "0", que corresponde à GPU do `CUDA_VISIBLE_DEVICES`.
+  - Vale virar spec: o `gpu()` deveria escolher a de mais VRAM livre e respeitar o `CUDA_VISIBLE_DEVICES`.
+- O Unreal é lançado sem parâmetro de GPU (`environments.py:960-995`, só `-RenderOffScreen`): com várias GPUs, os
+  simuladores podem ir todos para a GPU padrão. A verificação mede isso.
+- `crash.log` e `fault.log` são gravados no diretório atual (`logger.py:56-61`). Contorno: cada worker roda o
+  `run.py` do seu próprio diretório (`saida/workers/w<N>`).
+
+### Arquivos novos
+- `treinos/cluster/fila_cluster.sh`: fila paralela (`WORKERS`, `GPUS`, `TIMEOUT` padrão 120 h).
+  - Um run por seed (vazamento do `close()`), e nunca dois seeds do mesmo ambiente ao mesmo tempo.
+  - O seed s espera o s-1 ter `.ok`.
+  - Antes de cada run, confere o seed que o `run.py` vai escolher (mesma lógica do `seed_curves`); se não bater, marca
+    `.erro` e não roda.
+  - Por run: `saida.log`, cópia de crash/fault/run.log, limpeza do grupo de processos, linha no `estado.csv`.
+  - `monitor.csv` com a VRAM por GPU.
+- `treinos/cluster/verificar_cluster.sh`:
+  - hardware;
+  - smoke de DjiMatriceNav-v0, DjiMatriceNav-v1 e BlueBoatTrajectoryFollower-v2;
+  - pilotos de 2000 passos (TD3 DjiMatriceNav-v2, CUPRL DjiMatriceNav-v1) presos à última GPU, com a VRAM por GPU, para
+    ver se o Unreal respeita a GPU;
+  - gera `verificacao/relatorio.txt`.
+- `treinos/cluster/LEIAME.md`: o passo a passo (acesso, cópia do mundo, instalação com `setup/instalar_pc_lab.sh`, cópia da
+  curva do DjiMatriceNav-v0 s0, verificação, início, acompanhamento, retorno dos resultados).
+- `treinos/.gitignore`: tira do git as saídas (`100k/`, `100k_*/`, `cluster/saida/`, `cluster/verificacao/`).
+
+### Teste da fila (local, com `run.py` falso; a GPU está ocupada pelo treino local)
+- 10 runs fictícios, `WORKERS=3`, `run.py` que escreve a curva como o logger e sai com 0 ou 1. Resultados:
+  - os seeds 1 só começaram depois do respectivo seed 0;
+  - dois seeds do mesmo ambiente nunca rodaram juntos;
+  - `FALHA-v0_s0` com exit 1 recebeu `.erro`, e o s1 ficou bloqueado (os workers saíram avisando);
+  - `JA-v0_s1` (s0 fora da lista, curva com o seed 0 completo) rodou;
+  - `SEMCURVA-v0_s1` foi recusado: "o run.py escolheria o seed 0";
+  - cada worker rodou no seu diretório, com `CUDA_VISIBLE_DEVICES=0`, e o `nvidia-smi` falso mostrando só a GPU 0.
+- Não testado: o simulador real, mais de uma GPU (o notebook tem uma), o CUPRL e rodar sem tela no cluster. Isso fica
+  para o `verificar_cluster.sh`.
+
+### Fila local
+- A fila do notebook (`treinos/100k`) continua: `DjiMatriceLand-v0_s0` desde 11:33, a seguir os outros 8 da seed 0.
+  O cluster vai repetir esses runs. Pendente: o usuário decidir se para a fila local quando o cluster começar.
+
+### Fila do notebook fora da lista do cluster (2026-10-06)
+Pedido do usuário: "tira essa fila que está rodando do notebook do que iremos rodar no cluster".
+- **`treinos/cluster/runs.csv`: 89 → 82 runs.** Saíram os seeds 0 que o notebook vai fazer: DjiMatriceLand-v0,
+  DjiMatriceTrajectoryFollower-v0, BlueBoatNav-v0, BlueBoatTrajectoryFollower-v0, BlueROV2Nav-v0, BlueROV2Dock-v0 e
+  BlueROV2TrajectoryFollower-v0. O DjiMatriceNav-v0 s0 já tinha saído.
+- **BlueBoatNav-v1 e BlueBoatNav-v2 (seed 0) ficaram no cluster e saíram da fila do notebook.** Decisão minha:
+  - na fila do notebook o v1 usaria TD3, que não aceita observação `Dict` e falharia (no cluster usa CUPRL);
+  - o v2 (sonar, ~0,58 passos/s) não cabe no timeout de 48 h.
+  - Sem reiniciar a fila do notebook: criei `treinos/100k/runs/BlueBoatNav-v{1,2}_s0/.ok`, o marcador que a
+    `fila_100k.sh` usa para pular, junto com um arquivo `PULADO` que explica que o run não foi feito.
+    Para desfazer: apagar essas duas pastas antes de a fila chegar nelas.
+- **`fila_cluster.sh`:** os seeds 1 e 2 dos ambientes cujo seed 0 é do notebook agora **esperam** a curva chegar completa
+  em `saida/curves` (`curva_externa_pronta`, mesmo critério do `seed_curves`), em vez de virar `.erro`.
+  - Se nada estiver rodando e só faltarem essas curvas, os workers ficam esperando (com aviso a cada hora).
+  - Se só sobrarem bloqueios por erro, eles saem.
+- **Novo `treinos/cluster/enviar_do_notebook.sh`** (roda no notebook, na rede da universidade): envia ao cluster2 a curva e
+  os logs dos seeds 0 com `.ok`, sem `PULADO` e com a curva completa. Usa `rsync --ignore-existing`, porque no cluster a
+  mesma curva recebe os seeds 1 e 2 e uma cópia tardia a sobrescreveria.
+- **LEIAME:** o passo 3 agora é esse script; foi acrescentada a seção "Divisão com o notebook".
+- **Testes (sem simulador):**
+  - fila falsa: um `EXT-v0` com s1/s2 e o s0 "do notebook". A curva parcial chegou aos 15 s → o s1 continuou esperando;
+    a completa chegou aos 23 s → s1 e s2 rodaram. Os workers saíram ao sobrar só o bloqueio por erro;
+  - envio com `ssh`/`rsync` falsos: só o DjiMatriceNav-v0 foi enviado; os dois `PULADO` e o DjiMatriceLand (rodando)
+    foram pulados.
+
+## Análise das funções de recompensa (2026-10-06)
+Pergunta do usuário: "ja é possível definirmos se a função de recompensa está boa nos ambientes?"
+Fontes: `biguagym/core/environments.py` (`HoverEnv`, `LandEnv`, `DockEnv`, `TrajectoryEnv`), a recompensa média por passo dos
+smokes com ações aleatórias e o run de 100k do DjiMatriceNav-v0. Nada foi alterado.
+
+| Família | Recompensa por passo (aleatória, smoke) | Episódio aleatório | Término com penalidade? |
+|---|---|---|---|
+| Hover/Nav aéreo (DjiMatrice) | −0,31 / −0,38 | 2–14 passos | não (inclinação > 15° ou fora da área termina sem custo) |
+| Land (DjiMatrice) | −0,66 | 5,3 | só o pouso duro (−5); tombar não tem custo |
+| Nav/Dock subaquático (BlueROV2) | −0,14 / −0,13 | 10–75 | não (Dock: docagem dura −5) |
+| Nav superfície (BlueBoat) | +0,07 | 200 (não termina) | — |
+| Torpedo Nav/Dock | 0,00 | 200 | — (recompensa ~0: suspeito, conferir se o veículo se move) |
+| Trajectory (BlueBoat/BlueROV2/DjiMatrice) | +2,34 / +2,18 / +1,95 | 200 / 40 / 6,7 | não; chegar ao fim **termina** o episódio |
+
+1. **Hover/Nav/Land/Dock: incentivo para terminar cedo.**
+   - Não há bônus por continuar vivo nem penalidade ao cair, e a recompensa por passo é negativa. Para o agente, encerrar
+     logo dá mais retorno.
+   - Confirmado no DjiMatriceNav-v0: estabilizou em ~3 passos por episódio, R ≈ −1,7.
+   - O ótimo global está certo: o termo `3·(d_ant − d)` soma `3·(d0 − d_final)`, até ~+50 chegando a ~17 m. O que falta
+     é o caminho até lá. O alvo tem raio de 0,15 m, o controle é direto nos motores e o limite de inclinação é 15°.
+   - No Land, tombar (sem custo) é melhor que pousar duro (−5): o agente prefere tombar.
+   - O bônus de sucesso é `3·|r|` (~3) e não um valor fixo. O `abs` transforma uma recompensa negativa em bônus.
+2. **Trajectory: incentivo para não terminar o percurso.**
+   - `r_cte` (até +2) e `r_align` (até +0,5) pagam ~2,5 por passo para quem fica parado sobre o caminho, mesmo sem avançar.
+   - O progresso inteiro vale só `W_PROG = 3`, mais `BONUS_END = 10`, e chegar ao fim **termina** o episódio, cortando os
+     ~2,5/passo restantes.
+   - Com γ = 0,99, ficar parado vale ~2,5/(1−0,99) ≈ 250, contra ~13 de terminar. O ótimo é ficar parado no começo.
+   - Isso não foi medido ainda; é uma conclusão pelo código.
+3. **BlueBoat Nav:** recompensa positiva e sem término por inclinação. Não tem o incentivo para terminar cedo, mas o sinal é
+   fraco longe do alvo (`exp(-2d)` ≈ 0).
+4. **Torpedo:** recompensa ~0,00 com 200 passos aleatórios. Indica que o veículo quase não se move ou que a recompensa
+   não muda. Precisa ser investigado.
+- **O que ainda não dá para afirmar:** se, corrigidos esses pontos, o agente aprende. Isso exige os runs. O DjiMatriceLand
+  em andamento ainda está na fase aleatória (~2,5k passos, R médio −5,1, 6,3 passos/ep).
+- **Proposta de spec (`recompensas`), a decidir com o usuário e os autores:**
+  - penalidade fixa ao terminar por queda ou por sair da área (ou bônus de vida);
+  - bônus de sucesso fixo, no lugar de `3·|r|`;
+  - Land: tombar pelo menos tão ruim quanto pousar duro;
+  - Trajectory: pagar pelo progresso e não pela permanência (por exemplo, `r_cte`/`r_align` multiplicados pelo avanço),
+    ou não perder valor ao chegar ao fim;
+  - investigar o Torpedo.
+- **Teste barato sem treino (falta autorização; usa GPU junto com a fila do notebook):** medir o retorno de políticas fixas.
+  Por exemplo, no BlueBoatTrajectoryFollower-v0: ficar parado contra seguir o caminho com o `smoke_test.py --follow`, para
+  confirmar o ponto 2.
+
+## Torpedo parado e spec `recompensas` (2026-10-06)
+Pedido do usuário: "espere esses treinos terminarem, mas se for possível ajuste a recompensa".
+- **Teste da trajetória com simulador:** adiado até a fila do notebook terminar, para não disputar a VRAM com ela
+  (2.333 MiB livres; o teste usa ~1,5–2 GB).
+- **Torpedo: o veículo não se move.** Em todos os smokes Torpedo (Nav-v0/v1/v2, Dock-v0/v1, TrajectoryFollower-v2),
+  `pos_final` = `pos_initial` = `[100.86, 100.03, -0.23]` depois de 200 passos aleatórios, com recompensa ~0
+  (`smoke_results/**/Torpedo*/summary.json`). A recompensa ~0 de antes é consequência disso, não o problema em si.
+  - Decisão minha: tirei os 6 Torpedo do `treinos/cluster/runs.csv` (18 runs; **82 → 64**), porque a fila do cluster ainda
+    não começou. Para desfazer: `git revert 6868796`.
+  - O LEIAME foi atualizado. A causa (controle `cmd_rudders_sterns_motor_speed` ou dinâmica do biguasim 1.0.0) fica
+    para investigar.
+- **Spec `recompensas`, fase 1:** `specs/recompensas/requirements.md` (`Status: rascunho`), na branch `spec/recompensas`
+  (worktree `.claude/worktrees/recompensas`, commit no GitHub).
+  - Escrito à mão com o template da skill, porque a `/spec-requisitos` só pode ser chamada pelo usuário.
+  - Feito fora do checkout principal para não afetar a fila do notebook, que importa o `biguagym` daqui.
+  - Requisitos:
+    - R1: penalidade fixa ao terminar por falha;
+    - R2: bônus de sucesso fixo;
+    - R3: na Trajectory, pagar o acompanhamento do caminho em proporção ao avanço;
+    - R4: completar o percurso tem de render mais que ficar parado;
+    - R5: a recompensa original continua disponível (`reward_version`);
+    - R6: componentes da recompensa e motivo do término no `info`;
+    - R7: não alterar o código usado pela fila em andamento.
+  - 4 perguntas em aberto (onde mudar, valores, forma da Trajectory, autores). Nenhum código foi alterado.
+
+### Spec `recompensas`: requisitos aprovados, design em rascunho (2026-10-06)
+- Usuário: "aprovado, use as propostas e faça no fork". O `requirements.md` foi para `Status: aprovado`, com as decisões
+  anotadas. O `design.md` (`Status: rascunho`) está na branch `spec/recompensas`.
+- **Bug do harness encontrado no design:** `run.py:155` (`gym.make(cfg.env.name)`) e `workspace.py:42`
+  (`gym.make(self.eval_env, render_mode=...)`) **não repassam `cfg.env.kwargs`**.
+  - Todo `env_kwargs` é ignorado, inclusive os padrões que o `_resolve_env` define para o CUPRL (rgb+depth,
+    `include_state`, 100×100).
+  - Consequência para o cluster: nos v1, o CUPRL receberia só rgb 84×84, sem depth nem state, e o `CuprlRunner` usa
+    `pose_key='state'` → provável falha. O piloto do `verificar_cluster.sh` deve mostrar isso.
+  - O design inclui a correção (passar `**cfg.env.kwargs` no treino e na avaliação).
+
+## Taiga atualizado (2026-10-07)
+Pedido do usuário: "pode aplicar todas, cria o sprint 2". Token novo salvo em `~/.config/taiga/token` (600; expira
+2026-10-07 22:28), nunca impresso.
+- **Sprint 2 criado:** id `534682`, 2026-10-08 → 2026-10-21.
+- **Status e comentários:**
+  - **#19** → Closed, com o resumo da reprodução do vazamento;
+  - **#34** → Ready for test (corrigido na recompensa v1, `fcf4358`);
+  - **#112**: comentário (Torpedo parado nos 6 ambientes; fora das filas);
+  - **#44**: comentário com os tempos medidos e a estimativa no PC do lab;
+  - **#49, #81, #62, #46, #59, #47** → In progress, com comentário (seed 0 no notebook com a recompensa original = linha de
+    base; 3 seeds v1 na fila do PC do lab).
+- **Tasks novas (Sprint 2):**
+  - #114 (US #33) recompensas v1 → In progress;
+  - #115 (US #33) `env_kwargs` ignorado → Ready for test;
+  - #116 (US #25) validar o CUPRL nos v1 → New;
+  - #117 (US #41) fila de 100k no PC do lab → In progress;
+  - #118 (US #41) o simulador não carrega no PC do lab → New.
+- **Sprint das tasks:** a 1ª tentativa de mover tasks de sprint direto não teve efeito (no Taiga, a task segue a sprint
+  da user story). Então as **user stories #9, #18, #25, #33, #41, #45, #58, #71 e #80** foram movidas para o Sprint 2.
+  As tasks delas foram junto, inclusive as já fechadas.
+  - Resultado: 65 tasks no Sprint 2, 6 no Sprint 1 (US #2, toda fechada) e 22 sem sprint (US que não estão em sprint).
+- Conferido relendo o quadro: todos os PATCH deram 200, e os POST, 201.
+
+## Fim da fila do notebook: linha de base com a recompensa original (conferido em 2026-10-11)
+- `treinos/100k/fila.log`: "fila concluída" em 2026-10-08 21:44. O notebook foi reiniciado em 2026-10-10. Hoje: 0
+  simuladores, 0 `run.py`, VRAM em 141 MiB.
+- **7 de 8 runs concluídos (`exit 0`), TD3, seed 0, 100k passos, recompensa v0** (`treinos/100k/estado.csv`):
+
+| Ambiente | Duração | Avaliação (MR) início → fim | R treino (0–25k → 75–100k) | Passos/episódio (início → fim) |
+|---|---|---|---|---|
+| DjiMatriceNav-v0 | 16,7 h | −2,51 → −1,56 | −2,70 → −1,70 | 8,1 → 3,1 |
+| DjiMatriceLand-v0 | 24,0 h | −0,45 → −0,56 | −4,58 → −0,84 | 6,1 → 2,1 |
+| DjiMatriceTrajectoryFollower-v0 | 5,3 h | 5,94 → 28,24 | 15,88 → 27,52 | 8,1 → 22,0 |
+| BlueBoatNav-v0 | 1,6 h | −219 → −242 | −27 → −231 | 400 → 400 |
+| BlueBoatTrajectoryFollower-v0 | 1,6 h | 155 → 1468 | 794 → 1448 | 505 → 591 |
+| BlueROV2Nav-v0 | 5,3 h | −2,41 → −3,31 | −5,10 → −3,10 | 36,4 → 12,0 |
+| BlueROV2TrajectoryFollower-v0 | 5,3 h | 26,99 → 27,13 | 81,68 → 27,12 | 36,4 → 12,0 |
+
+- Leitura (a confirmar olhando os vídeos de avaliação):
+  - **DjiMatriceNav/Land:** os episódios encolhem para 3 e 2 passos. Terminar cedo compensa, como no diagnóstico.
+  - **BlueBoatTrajectoryFollower:** 1468 ≈ 2,5 × 591 passos, perto do teto de 1500 = 2,5 × 600. É o valor de **ficar
+    sobre o caminho o episódio inteiro sem completar**, o que confirma o diagnóstico da Trajectory.
+  - **BlueBoatNav piorou** (−27 → −231, sempre 400 passos): a política aprendida acumula mais penalidade que a aleatória.
+    A investigar (giro? saturação dos motores?).
+  - **BlueROV2Nav e BlueROV2TrajectoryFollower** têm estatísticas de episódio praticamente idênticas (6935 e 6936
+    episódios; 36,4 → 12,0 passos). O término parece vir da dinâmica do veículo (inclinação > 15° ou saída da área em
+    ~12 passos), não da tarefa. A investigar.
+- **BlueROV2Dock-v0 falhou (`exit 1`) no passo 41.983**, depois de 903 min de relógio.
+  - Traceback: `workspace.train` → `env.reset()` → `biguasim/environments.py:535 reset` → `tick` →
+    `biguasimclient.acquire` → `posix_ipc.BusyError: Semaphore is busy`.
+  - Causa: **o notebook suspendeu às 07:44:55 de 2026-10-08** (`systemd-logind: The system will suspend now!`) e só
+    voltou às 16:25:27. O `monitor.csv` tem uma lacuna de 521 min. O run caiu 10 s depois de acordar: o simulador não
+    respondeu ao tick.
+  - A suspensão passou pelo `systemd-inhibit`. Às 07:31 o sistema estava **fora da tomada** (`ConditionACPower=true`
+    não atendida), e às 07:40 o powerdevil teve ações barradas ("Unsatisfied policies"). É coerente com a ação de
+    **bateria crítica**, que ignora inibidores. O journal não tem a linha explícita de bateria.
+  - Não é bug do treino. O BlueROV2TrajectoryFollower rodou normalmente em seguida.
+- Pendentes: refazer o BlueROV2Dock-v0 seed 0 (v0) com o notebook na tomada; T11–T13 da spec `recompensas` (a GPU
+  do notebook está livre); conferir o `espera.log` no PC do lab.
+
+## Spec `recompensas` concluída e merge; BlueROV2Dock-v0 refeito (2026-10-11)
+Pedido do usuário: "pode rodar as T11 a T13 e depois refazer o BlueROV2Dock". Detalhes em `specs/recompensas/log.md`.
+- O notebook estava na bateria (30%). Os testes só começaram depois de ligado na tomada (09:10).
+- **T11:** smoke de 200 passos nos 24 ambientes da fila com a recompensa v1: **24/24 ok**, 0 simuladores sobrando.
+  Sonar (v2 de BlueBoat/BlueROV2) a **4,1–4,4 passos/s**, contra 0,58–0,72 em 2026-09-28.
+- **T12:** políticas fixas com o simulador (`tests/sim_politicas_fixas.py`):
+  - BlueBoatTrajectoryFollower-v0: parado × seguir = 1454 × 1487 no v0 e **0 × 341** no v1;
+  - DjiMatriceHover-v0: hover × tombar = 0,01 × −0,35 no v0 e **0,01 × −10,36** no v1;
+  - pilotos do `run.py` com `+env_kwargs.reward_version`: valor inválido → `ValueError`; `v0` → `exit 0`.
+- **Achados novos**, possíveis com o `termination_reason` (ações aleatórias):
+  - DjiMatriceNav-v0 termina **sempre por inclinação > 15°** (53/53; 7,5 passos por episódio);
+  - BlueROV2Nav-v0 nasce a 10 cm do limite superior da área (z = −0,2; limite −0,1): 5 de 11 términos por
+    `out_of_bounds`. Isso deve explicar as estatísticas idênticas de BlueROV2Nav e BlueROV2TrajectoryFollower na linha de
+    base. A investigar.
+- **T13:** critérios R1–R7 verificados (tabela no `log.md`); 35 testes passam.
+- **Merge:** `spec/recompensas` → `testes-ambientes` (`eacd500`, `--no-ff`), submódulo em `fcf4358`. No checkout
+  principal: `pytest tests/` → 35 passed; `smoke_test.py --list` → 54 ids. Push feito.
+  - A partir daqui, o padrão do checkout é a recompensa **v1**. A original é `+env_kwargs.reward_version=v0`.
+- **`treinos/fila_100k.sh`:** nova variável `EXTRA` (argumentos extras do `run.py`).
+- **BlueROV2Dock-v0 seed 0 refeito** (o run de 2026-10-08 caiu pela suspensão):
+  - a pasta antiga foi renomeada para `runs/BlueROV2Dock-v0_s0_falha_suspensao_20261008`;
+  - novo run iniciado às 09:49 com
+    `EXTRA="+env_kwargs.reward_version=v0" nohup setsid systemd-inhibit ... bash treinos/fila_100k.sh`
+    (os outros têm `.ok`, então só ele roda);
+  - o `v0` no código novo reproduz a recompensa original (teste `test_v0_identico_ao_original`), então o run fica
+    comparável aos outros 7 da linha de base;
+  - conferido: o comando tem `+env_kwargs.reward_version=v0`, 2 simuladores, VRAM 3478 MiB, sem traceback;
+  - o notebook precisa ficar na tomada (o bloqueio de suspensão não segura a bateria crítica).
+
+## BlueROV2Dock-v0 terminou: linha de base v0 completa (conferido em 2026-10-13)
+Comando de conferência: `cat treinos/100k/estado.csv`, `tail treinos/100k/fila.log`, `ps` e `nvidia-smi`.
+- **BlueROV2Dock-v0 seed 0 (TD3, `reward_version=v0`):** 2026-10-11 09:49 → 2026-10-12 02:47, **1018 min (17 h),
+  `exit=0`**, 100 000 passos, `.ok` criado, 0 tracebacks no `saida.log`, 0 simuladores ao fim.
+- Processos órfãos em 2026-10-13 08:36: **nenhum**; VRAM usada 393 MiB (só o desktop).
+- Avaliações (`logs/td3-state/BlueROV2Dock-v0/run_0/eval.log`): passo 0 → média −2,48; passo 99 999 → média −0,0015
+  (melhor 0,007).
+- Curva (`curves/td3-state-BlueROV2Dock_v0.csv`, 26 082 episódios):
+
+  | Passos | Episódios | Passos/episódio (média / mediana) | Retorno médio | Retorno máximo |
+  |---|---|---|---|---|
+  | 0–10k | 754 | 13,2 / 2 | −1,78 | 0,03 |
+  | 10k–30k | 2749 | 7,3 / 2 | −0,79 | 0,17 |
+  | 30k–60k | 9675 | 3,1 / 2 | −0,07 | 0,18 |
+  | 60k–90k | 9702 | 3,1 / 2 | −0,07 | 0,17 |
+  | 90k–100k | 3202 | 3,1 / 2 | −0,07 | 0,18 |
+
+- **Leitura:** o run completou, mas o agente **não aprendeu a docar**. Nenhum episódio passou de 0,18 de retorno
+  (nenhum sucesso) e os episódios encurtaram para ~3 passos: o retorno subiu de −1,8 para ~0 porque o episódio acaba
+  antes de acumular penalidade. É o mesmo padrão dos outros runs da linha de base (DjiMatriceNav 8→3 passos,
+  DjiMatriceLand 6→2, BlueROV2Nav 36→12).
+- Com isso a linha de base v0 no notebook está completa: 8 runs de 100k, seed 0, todos com `exit=0`.
+- Nenhum arquivo de código alterado. O motivo dos términos não fica gravado neste run (o harness não registra o
+  `termination_reason`); a suspeita é o spawn do BlueROV2 a 10 cm do limite da área (achado da T12).
+
+## Por que as curvas não sobem; spec `ajuste-ambientes` e fila de 250k (2026-10-16)
+Pedido do usuário: "verifique os treinos que não tiveram a curva de aprendizado subindo e melhore eles. E vamos
+testar todos novamente, mas dessa vez com 250 mil steps".
+- **Curvas** (script em scratchpad sobre `treinos/100k/curves/*.csv`, faixas de 20k passos): sobem DjiMatriceTrajectoryFollower
+  (16 → 27,5) e BlueBoatTrajectoryFollower (755 → 1439, pelo "ficar parado", já corrigido na v1); pioram BlueBoatNav
+  (−26 → −230), BlueROV2Nav e BlueROV2TrajectoryFollower (82 → 27); DjiMatriceNav, DjiMatriceLand e BlueROV2Dock sobem
+  só porque o episódio encurta (2–3 passos). No Dock e no Land os episódios já são curtos nos 25k passos aleatórios
+  iniciais do TD3 (mediana 2 e 5).
+- **Diagnóstico com simulador** (`tools/diag_termino.py <env> 300`, novo; ação zero e aleatória, recompensa v1 para ter o
+  `termination_reason`; um processo por ambiente; 0 simuladores ao fim conferido com `ps`):
+  - BlueROV2Dock-v0: aleatória → 18/22 `out_of_bounds`, mediana 2 passos, z final −0,198 (teto −0,2 = spawn);
+  - DjiMatriceLand-v0: aleatória → 19 `out_of_bounds` (teto 5,0 = spawn) e 25 `tilt`, mediana 4; motores em 0 → `hard_landing`;
+  - BlueROV2Nav-v0 / BlueROV2TrajectoryFollower-v0: parado não termina; aleatória → `tilt` (5/6 e 4/6), mediana 46 e 34;
+  - DjiMatriceNav-v0: aleatória → 39/39 `tilt` (17,6°), mediana 6;
+  - BlueBoatNav-v0: não termina em 300 passos (nem parado nem aleatória).
+  (O contador "simuladores após" do laço dava 1–2 porque o `pgrep -f` casava com a linha de comando do próprio shell.)
+- **Política treinada** (`tools/diag_politica.py <env> <actor_last.pt> 600`, novo): BlueBoatNav-v0 satura os motores
+  em sentidos opostos (+288/−296, desvio 0) e gira parado a 3,1 rad/s (`spin` −0,60/passo; alvo a 5,6–9,4 m).
+  A 1ª versão do script quebrava nos Trajectory (sem `_target`): corrigido.
+- **Causas encontradas no código** (`biguagym/core/environments.py`, detalhes em `specs/ajuste-ambientes/requirements.md`):
+  1. teto da área = altura do spawn no Dock (`DockEnv._build_params`) e no Land (`HoverEnv._build_params`);
+  2. folga de 10 cm até o teto no BlueROV2 Nav/Trajectory;
+  3. inclinação máxima de 15° com controle direto dos motores;
+  4. alvo do BlueBoatNav sorteado em z ∈ [−1; 0,1], inalcançável para o barco na superfície;
+  5. **o alvo não está na observação** dos Hover/Nav/Land/Dock (só o `DynamicsSensor`, 19 valores), embora seja
+     sorteado a cada episódio. Só os Trajectory, que têm o caminho na observação, aprenderam.
+- **Spec `ajuste-ambientes`:** branch `spec/ajuste-ambientes` (worktree `.claude/worktrees/ajuste-ambientes`),
+  `requirements.md` em **rascunho** (commits `3e86307`, `f59b1d7`), aguardando aprovação. Nenhum código de ambiente alterado.
+- **Fila de 250k** (`treinos/fila_100k.sh`): `OUT` e `ENVS_LISTA` agora configuráveis (padrões iguais aos de antes);
+  `treinos/.gitignore` ignora `250k/`. Comando previsto, só depois da spec:
+  `OUT=$PWD/treinos/250k STEPS=250000 TIMEOUT=432000 EXTRA="eval_freq=250000" ENVS_LISTA="<8 ids v0>" bash treinos/fila_100k.sh`.
+  `eval_freq=250000` porque com 100000 haveria avaliações em 0/100k/200k/fim → 5 simuladores (~8,5 GB) > 6 GB do notebook.
+- Configuração padrão do harness: `num_train_steps: 1000000`, `eval_freq: 100000` (`config/config.yaml`): é de onde vem
+  o "1 milhão" e a conta do bug dos ~800k (1 simulador vazado por avaliação).
+- **Política treinada, demais ambientes** (`tools/diag_politica.py`, laço com `timeout 900` por ambiente):
+  - BlueROV2Nav-v0: os 6 motores saturados (±278,9, desvio 0); 50/50 episódios por `tilt` em 12 passos (o "12 passos
+    fixos" da curva);
+  - DjiMatriceTrajectoryFollower-v0: os 4 motores no máximo (592,4); o drone sobe reto e sai pelo teto em 21 passos
+    (28/28 `out_of_bounds`), ganhando `cte`+`align` (1,36/passo) enquanto sobe sobre o caminho. A curva "sobe", mas
+    a política é "acelerar tudo";
+  - BlueBoatTrajectoryFollower e BlueROV2TrajectoryFollower: `TypeError` da 1ª versão do script (sem `_target`;
+    corrigido depois, não rodado de novo);
+  - BlueROV2Dock, DjiMatriceLand, DjiMatriceNav: sem resultado, o `timeout 900` cortou antes de 600 passos (resets a
+    cada 2–3 passos, ~2 s cada).
+- **Processos órfãos:** o `timeout` mata o Python com SIGTERM e o atexit do biguasim não roda: ficaram **2 simuladores
+  órfãos** (pids 72306 e 80581, iniciados por mim, pai = init, sozinhos nos seus grupos). Encerrados com
+  `kill -TERM`; depois: 0 simuladores, VRAM 399 MiB. Nos próximos diagnósticos: limitar por passos, não por `timeout`.
+- Em comum nas políticas que não aprenderam: **ação saturada (desvio 0)**, ou seja, o TD3 converge para os extremos
+  do Box (tanh saturado). Isso reforça as causas 1–5 (sem o alvo na observação não há gradiente útil) e fica como
+  observação para o design (escala da ação/ruído), sem requisito novo por enquanto.
+
+## Benchmark de treinos em paralelo e passo a passo dos 250k no PC do lab (2026-10-17)
+Pedido do usuário: "como eu coloco para rodar no pc do laboratório? e precisamos testar quantas seeds rodando por vez
+é mais rápido no total". O usuário lembrou que o benchmark tem de ser na máquina que vai rodar: no notebook só testei o script.
+- **Novo `treinos/cluster/benchmark_workers.sh`:** para N em `NS` (1 2 3 4), N treinos TD3 de `STEPS`=3000 passos do mesmo
+  ambiente (`BlueROV2Nav-v0`), `agent.learning_starts=500` (mede a fase com atualização da rede), `eval_freq=1000000`,
+  `num_eval_episodes=1`; passos/s pela hora de cada linha `| train | S:` (saída com `PYTHONUNBUFFERED=1` e carimbo de
+  hora); total = soma; pico de VRAM e RAM livre mínima; encerra o que sobrar no grupo de cada treino; para no 1º N com
+  falha; recusa rodar se houver python/simulador na GPU (salvo `FORCAR=1`). Saída em `treinos/cluster/benchmark/` (fora do git).
+- **Teste do script no notebook:** `NS="1" STEPS=1200 LS=500 TIMEOUT=1500 bash treinos/cluster/benchmark_workers.sh` →
+  1,77 passos/s, pico de VRAM 5250 MiB, RAM livre mínima 2203 MiB, 0 processos sobrando, exit 0. (Só valida o script.)
+- **Problema achado e corrigido:** o `nvidia-smi --query-compute-apps` lista o desktop (`plasmashell` no notebook), então
+  a 1ª tentativa do benchmark recusou rodar com a GPU livre. A `esperar_e_rodar.sh` usa a mesma contagem: se o desktop do
+  PC do lab aparecer nela, **ela nunca acharia a máquina livre**. As duas agora contam só processos `python`/`Holodeck`.
+- **`fila_cluster.sh`:** nova variável `EXTRA` (argumentos extras do `run.py`, ex.: `eval_freq=250000`).
+- **`treinos/cluster/runs_250k.csv`:** os 8 ambientes v0 da linha de base, TD3, seed 0.
+- **`treinos/cluster/LEIAME.md`:** seção "250k passos no PC do laboratório": parar a espera antiga, atualizar para a
+  `testes-ambientes`, rodar o benchmark, iniciar a fila de 250k (depois da spec `ajuste-ambientes`).
+- `treinos/.gitignore`: `cluster/benchmark/` e `cluster/saida_250k/`.
+- **1º benchmark no PC do lab** (resultado colado pelo usuário, 2026-10-17 07:33; RTX 4070 Ti 12282 MiB, RAM 31273 MiB,
+  16 CPUs; GPU livre antes): N=1 **falhou** logo no início (pico de VRAM 218 MiB: o simulador não chegou a carregar),
+  0 processos sobrando. Causa ainda desconhecida; pedido ao usuário o fim do `N1/w0/saida.log` e do `HolodeckLog.txt`
+  (suspeita: o mesmo "Timed out waiting for binary to load" da verificação de 2026-10-06).
+  A última linha do resultado ficava vazia quando nenhum N funciona: corrigido (`adc2793`).
+- **Log do benchmark no PC do lab** (colado pelo usuário): `posix_ipc.BusyError: Semaphore is busy` →
+  `BiguaSimException: Timed out waiting for binary to load` no `gym.make` (o mesmo erro de 2026-10-06, agora com a GPU
+  livre e 28 GB de RAM: **descarta falta de RAM/TCC** como causa). O `HolodeckLog.txt` do mundo tem só linhas de
+  2026.10.02 (log do notebook que veio no pacote): o simulador do PC do lab não escreveu nada nele.
+  O biguasim manda a saída do Unreal para `/dev/null` (`__linux_start_process__`, sem `verbose`) e espera 30 s pelo
+  semáforo `/HOLODECK_LOADING_SEM<uuid>`. Próximo passo pedido ao usuário: rodar o executável direto com `timeout 90`,
+  `-RenderOffScreen`, e mandar a saída (`~/sim_direto.log`), o código de saída, `DISPLAY`/`SSH_CONNECTION` e a pasta `Saved/Logs`.
+- **Simulador direto no PC do lab** (`timeout 90 Holodeck Pier-Harbor -HolodeckOn -RenderOffScreen`, colado pelo usuário):
+  **`segmentation fault`, exit 139**, saída vazia (nem uma linha do Unreal), 0 processos depois. Binário com permissão
+  `rwx`, `DISPLAY=:0`, sem SSH, usuário `nautec`. Falha antes do log do Unreal → suspeita de biblioteca carregada no
+  início; o terminal tem o **conda `base` ativo** (Python 3.13). Pedido: repetir com `env -i` (ambiente limpo),
+  `LD_LIBRARY_PATH`/`LD_PRELOAD`, `ldd | grep "not found"`, `coredumpctl` e versão do driver.
+- **Ambiente limpo no PC do lab** (`env -i HOME DISPLAY=:0 XDG_RUNTIME_DIR PATH=/usr/bin:/bin`): **segfault de novo**
+  (exit 139) → descarta conda/variáveis. Driver do PC do lab = **580.178.04, igual ao do notebook**. Sem core dump no
+  `coredumpctl`. Referência do notebook: Ubuntu 24.04.5, kernel 6.11.0-17, `libvulkan1` 1.3.275.0-1build1,
+  `libnvidia-gl-580` 580.178.04, `/usr/share/vulkan/icd.d/nvidia_icd.json`; binário Unreal 5 (`Holodeck.sh` só chama o
+  executável com o nome do projeto). Pedido ao usuário: SO/kernel/CPU, pacotes Vulkan, `ldd | grep "not found"`,
+  log com `-stdout -FullStdOutLogOutput`, teste com `-nullrhi` e `gdb ... bt`; e se o TCC usa o simulador nesse PC.
+- **Causa do simulador não abrir no PC do lab: executável incompleto.** No 3º teste (colado pelo usuário): Ubuntu 22.04.5,
+  kernel 6.8.0-138, AMD Ryzen 7 8700G, `libvulkan1` 1.3.204.1-2, `libnvidia-gl-580` 580.178.04, `nvidia_icd.json`
+  presente; **`ldd Holodeck` cai com código 135 (SIGBUS)**; com `-stdout` e com `-nullrhi` (sem render) o simulador
+  dá segfault igual (descarta GPU/Vulkan); `gdb` sem saída. O `ls -l` anterior mostrava o `Holodeck` do lab com
+  **79 317 749 bytes**; no notebook e no `setup/skydive_manifest.txt` ele tem **241 444 168 bytes**
+  (md5 `b33a1302965740040b0128bf5381fcb2`). Arquivo cortado (data 2026-10-02 18:28): extração antiga interrompida;
+  o instalador pulou a extração porque o `config.json` existia e só **avisava** da diferença no manifesto.
+- **`setup/instalar_pc_lab.sh`:** a diferença em relação ao manifesto agora é **erro** (`falha`), com o passo a passo
+  para mover o mundo quebrado e extrair de novo.
+- Pedido ao usuário: conferir espaço (`df -h`) e o md5 do `~/leva/SkyDive.tar.zst`, mover o mundo para
+  `SkyDive_quebrado` (não apagar: pode ter algo do TCC), rodar o instalador e conferir tamanho/md5 do `Holodeck`.
+- **Reinstalação do mundo no PC do lab** (saída colada pelo usuário): passos 2–4 ok (submódulo `fcf4358`, biguasim
+  `53ad1f9d`, venv 3.12); passo 5 parou com **`ERRO: falta /home/nautec/leva/SkyDive.tar.zst`**: o pacote nunca esteve
+  no PC do lab, então o mundo de 2026-10-02 foi copiado de outro jeito e veio incompleto. O mundo antigo está em
+  `SkyDive_quebrado`; não há mundo instalado agora. O pacote do notebook confere (md5 `bd371b06...`, 1 395 444 889 bytes).
+  O notebook está em rede doméstica (192.168.0.13): a cópia para o lab é com o usuário (pendrive, scp na rede da
+  universidade ou Drive).
+- **Pedido do usuário: "faça com que eu não tenha que copiar nada".** O servidor de mundos do biguasim
+  (`https://10.228.0.40:8000/`) não responde de nenhuma das máquinas (registro de 2026-10-02) e o mundo do notebook
+  tem o patch do BlueBoat; a cópia de 2026-10-02 foi pelo AnyDesk (provável origem do `Holodeck` cortado).
+  - **`setup/instalar_pc_lab.sh`:** se faltar `~/leva/SkyDive.tar.zst`, baixa da release `skydive-20261002` de
+    `ttszin/biguasim` (`WORLD_REPO`/`WORLD_TAG`; `gh release download` se o gh estiver logado, senão `curl` com
+    retomada); se o md5 não bater, apaga o arquivo para baixar de novo.
+  - O usuário escolheu **release pública** no fork `ttszin/biguasim` (pergunta: privada × pública).
+  - A criação da release (`gh release create skydive-20261002 SkyDive.tar.zst skydive_manifest.txt -R ttszin/biguasim
+    --target testes-biguagym ...`) foi **bloqueada pelo classificador de permissões** (publicação externa). Fica para o
+    usuário rodar ou autorizar.
+- **Release publicada** depois que o usuário liberou a permissão ("pode rodar você, eu libero a permissão"):
+  https://github.com/ttszin/biguasim/releases/tag/skydive-20261002 (pública, não rascunho); `SkyDive.tar.zst`
+  1 395 444 889 bytes e `skydive_manifest.txt` 87 585 bytes, ambos `uploaded`. Notas com o md5, onde extrair e a EULA
+  do Unreal.
+  Conferência pelo link público que o instalador usa, sem login:
+  `curl -fsSL https://github.com/ttszin/biguasim/releases/download/skydive-20261002/SkyDive.tar.zst | md5sum` →
+  `bd371b063645adabe9ef38c13fdb5b6d` (igual ao original).
+- **PC do lab reinstalado** (`git pull && bash setup/instalar_pc_lab.sh`, colado pelo usuário): chegou a "Instalação
+  concluída". Como o instalador agora para com erro se o md5 ou o manifesto não baterem, o mundo baixado da release
+  está íntegro. Próximo: smoke de 200 passos e benchmark.
+- 1ª tentativa do smoke no PC do lab: `source ~/venv-biguagym/bin/activate` → "no such file" (o venv foi criado pelo
+  `conda create -p`, que não tem `bin/activate`), e o `python` usado foi o do conda base 3.13 →
+  `ModuleNotFoundError: gymnasium`. Erro da instrução, não da instalação. A mensagem final do instalador agora manda
+  chamar `$VENV/bin/python` pelo caminho (benchmark e filas já usam assim).
+- **Smoke no PC do lab com o mundo novo** (`~/venv-biguagym/bin/python smoke_test.py --env DjiMatriceLand-v0 --steps 200`):
+  **ainda "Timed out waiting for binary to load"**; 0 simuladores depois. No notebook o `make_s` é ~7 s (lote v0).
+  Pedido ao usuário: tamanho do `Holodeck` novo e execução direta com `timeout 120`, `-stdout -FullStdOutLogOutput`
+  (separa "ainda cai" de "carrega em mais de 30 s", o limite do semáforo do biguasim).
+- **Execução direta no PC do lab com o mundo novo:** `Holodeck` com 241 444 168 bytes (inteiro). O simulador **abre e
+  renderiza**: 11:28:47 início, Vulkan na RTX 4070 Ti (driver 580.178.04), 11:28:50 já compilando PSOs e renderizando
+  (~3 s); 1571 linhas de log, nenhum erro. Aos 120 s o `timeout` mandou SIGTERM (`RequestExit`) e o Unreal travou no
+  encerramento; faltou `-k` no comando que passei (o terminal ficou preso). Processo 17334 a ser morto pelo usuário.
+  Hipótese para o timeout do smoke anterior: 1ª execução do mundo novo (compilação de shaders > 30 s). Próximo: smoke de novo.
+- **Smoke de novo no PC do lab:** **timeout de carga outra vez** (descarta a hipótese da 1ª execução). Direto o simulador
+  abre em ~3 s, mas pelo biguasim (que passa `--HolodeckUUID`, octree, `-Trace` e espera o semáforo
+  `HOLODECK_LOADING_SEM<uuid>` por 30 s) não sinaliza a tempo.
+- **Novo `tools/diag_carga.py`:** dentro do próprio processo troca o `posix_ipc` em `sys.modules` para que só o semáforo
+  de carga espere `ESPERA_S` (300 s) e imprima o tempo real; `biguasim.make` com `verbose=True` (saída do Unreal
+  visível); reset + 20 passos; alarme em `ESPERA_S`+120 s. Nada muda no biguasim instalado. (1ª versão trocava
+  `biguasim.environments.posix_ipc`, sem efeito, porque o import é local à função.)
+  No notebook: semáforo liberado em **7,9 s**, `gym.make` 15,1 s, reset 5,4 s, 20 passos 1,8 s, 0 simuladores depois.
+- **1ª rodada no PC do lab:** "esperando o semáforo" às 08:48:05 e nada por mais de 2,5 min; o usuário interrompeu
+  (Ctrl+C, `KeyboardInterrupt`) antes dos 300 s. O Unreal não imprimiu nada (sem `-stdout`): não dá para saber se
+  travou ou caiu.
+- **`tools/diag_carga.py` v2:** imprime o comando exato do simulador, acrescenta `-stdout -FullStdOutLogOutput`,
+  vigia o processo a cada 10 s (vivo / código de saída) e mostra o uso do `/dev/shm` (memória compartilhada
+  simulador↔Python). No notebook: `/dev/shm` 0,0 de 7,7 GiB (367 arquivos, 52 do Holodeck), semáforo em 5,7 s, ok.
+- **Causa do timeout no PC do lab encontrada** (`diag_carga.py` v2, colado pelo usuário): o comando do simulador era
+  `.../worlds/SkyDive_quebrado/Linux/Biguasim/Binaries/Linux/Holodeck ...` → **saiu com código -11 (segfault) em 0,0 s**.
+  O biguasim acha o mundo pelo `"name"` do `config.json` (não pelo nome da pasta), na ordem do `os.listdir` (risco já
+  anotado em 2026-09); a cópia quebrada que **eu mandei manter em `$WORLDS/SkyDive_quebrado`** foi a escolhida.
+  `/dev/shm` do lab ok (0,0 de 15,3 GiB). Instrução ao usuário: `mv .../worlds/SkyDive_quebrado ~/SkyDive_quebrado_backup`
+  e smoke de novo.
+- **`setup/instalar_pc_lab.sh`:** a mensagem de erro do manifesto manda mover o mundo para **fora** de `$WORLDS`, e o
+  passo 5 agora **falha** se houver outro mundo com `"name": "SkyDive"` em `$WORLDS`.
+- Observação (notebook, não alterado): `~/.local/share/biguasim/1.0.0/worlds` tem 3 mundos com nome SkyDive (`SkyDive`,
+  `SkyDive.backup_20260821_045522`, `SkyDive_broken_biguasim_repack`); funciona porque o `os.listdir` devolve `SkyDive`
+  primeiro, mas a ordem não é garantida.
+- **PC do lab funcionando** (depois de `mv .../worlds/SkyDive_quebrado ~/SkyDive_quebrado_backup`; colado pelo usuário):
+  `~/venv-biguagym/bin/python smoke_test.py --env DjiMatriceLand-v0 --steps 200` → `error: null`, `make_s` 5,65 s,
+  `obs_in_space: true`, `reward_nan: 0`, 38 episódios, `sim_procs_after: 0`. Resumo das causas do "Timed out waiting
+  for binary to load" no PC do lab: (1) `Holodeck` cortado (79 MB de 241 MB) na cópia de 2026-10-02 pelo AnyDesk →
+  segfault; (2) depois de reinstalar, a cópia quebrada mantida em `worlds/` era a escolhida pelo biguasim.
+  Próximo: benchmark de treinos em paralelo.
+- **Benchmark no PC do lab** (`benchmark_workers.sh`, BlueROV2Nav-v0, 3000 passos, `learning_starts=500`; início 08:58;
+  colado pelo usuário, sem a linha do N=1):
+
+  | N | Total (passos/s) | Por treino | Pico VRAM | RAM livre mín. | Falhas |
+  |---|---|---|---|---|---|
+  | 2 | 6,51 | 3,65 / 2,87 | 9123 MiB | 18263 MiB | 0 |
+  | 3 | 19,16 | 4,36 / 10,31 / 4,49 | **11797 MiB** (de 12282) | 14470 MiB | 0 |
+  | 4 | 11,82 (3 de 4) | 4,61 / 4,35 / 2,87 | 11810 MiB | 12597 MiB | 1 (w3) |
+
+  O script indicou `WORKERS=3`. Ressalvas: (1) o 10,31 de um worker no N=3 é ponto fora da curva (3000 passos são
+  poucos; a velocidade depende de quantos resets caem na janela); sem ele o N=3 daria ~13 passos/s; (2) no N=3 a VRAM
+  chegou a 96% e no N=4 um treino falhou (provavelmente VRAM). Pedido ao usuário: linha do N=1 e erro do `N4/w3/saida.log`.
+  Proposta: WORKERS=3 com a fila só iniciando um treino se houver ≥ 4 GB de VRAM livre; se a falha não for VRAM, WORKERS=2.
+
+- **Erro do `N4/w3`** (colado pelo usuário): "Timed out waiting for binary to load": o 4º simulador não carregou em
+  30 s com 3 treinos rodando e 11,8 de 12,3 GB de VRAM usados. Limite de capacidade. **Decisão: WORKERS=3.**
+- **`fila_cluster.sh`:** antes de pegar um run, cada worker espera `MIN_VRAM_MB` (4000) livres na sua GPU e
+  `INTERVALO_INICIO` (60 s) desde o último início de qualquer worker (checagem sob `flock`, marca em `$OUT/.ultimo_inicio`).
+  Testado no notebook com a mesma expressão: 1ª chamada libera, 2ª logo depois espera (intervalo), mínimo de 99999 MiB espera.
+- **`runs_250k.csv` reordenado do mais longo ao mais curto** (DjiMatriceLand, BlueROV2Dock, DjiMatriceNav,
+  DjiMatriceTrajectoryFollower, BlueROV2Nav, BlueROV2TrajectoryFollower, BlueBoatNav, BlueBoatTrajectoryFollower).
+  Estimativa: por treino o PC do lab rodou ~2,5× o notebook (4,4 × 1,77 passos/s), então um run de 250k no lab ≈ o de
+  100k no notebook (1,6 h a 24 h). Com 3 workers: ~31 h na ordem antiga e **~27 h** nesta. Episódios mais longos depois
+  da spec `ajuste-ambientes` (menos resets de ~2 s) devem reduzir isso.
+- `LEIAME.md`: comando dos 250k com `WORKERS=3`.
+
+## Spec `ajuste-ambientes`: requisitos aprovados, design em rascunho (2026-10-19)
+- Usuário: "aprovado, só aumenta o limite de inclinação do drone" → `requirements.md` com `Status: aprovado` e as
+  decisões (drone: só o limite de inclinação, mantendo `cmd_motor_speeds`; 250k: 8 v0, seed 0, no PC do lab, WORKERS=3)
+  (`b997af1`, branch `spec/ajuste-ambientes`, que recebeu o merge da `testes-ambientes`).
+- `design.md` em **rascunho** (`cb1b93c`, sem código alterado): parâmetro `env_version` ("v1" padrão, "v0" = original,
+  separado do `reward_version`); spawn subaquático em −1,5 m (teto −0,1 → folga 1,4 m); teto do Hover/Land = spawn + 5 m;
+  teto do Dock na superfície (−0,1); limite de inclinação 60° no drone e no ROV, 15° no barco; alvo do barco em z = 0;
+  alvo − posição (3 valores) na observação de Hover/Nav/Land/Dock e variantes (não na Trajectory); testes sem simulador
+  e verificação com `diag_termino.py`, smoke dos 24 e pilotos de 5000 passos.
+- Usuário: "aprovado, pode deixar o ROV em 60° também" → `design.md` `Status: aprovado`; `tasks.md` (T1–T12) em
+  **rascunho**. Pergunta "Posso rodar no pc do lab?": ainda não; os 250k esperam as T1–T12 (correção no código e verificação).
+
+## Spec `ajuste-ambientes` concluída e merge (2026-10-19)
+Pedido do usuário: "aprovado, pode fazer da T1 à T12". Detalhes em `specs/ajuste-ambientes/log.md`.
+- Código (submódulo, fork `ttszin/biguagym`, branch `spec/ajuste-ambientes`, `ff452dc`): parâmetro `env_version`
+  ("v1" padrão, "v0" original) nos 13 construtores; v1: spawn subaquático em −1,5 m; teto do Hover/Land = spawn + 5 m;
+  teto do Dock na superfície (−0,1); inclinação máxima 60° (drone e ROV) e 15° (barco); alvo do barco em z = 0;
+  alvo − posição (3 valores) na observação de Hover/Nav/Land/Dock e variantes (não na Trajectory).
+- Testes: `tests/test_ajuste_ambientes.py` (31, sem simulador) + 35 da spec `recompensas` (agora com `_env_version="v0"`
+  nos ambientes falsos) → 66 passed.
+- Com simulador (notebook; começou na bateria, 61%, com trava de < 35%; ligado na tomada às 18:18):
+  - T9 smoke dos 24 da fila: **24/24 ok**, 0 simuladores; dimensões +3 nos ambientes com alvo (19→22, v2 129→132,
+    119→122, 29→32); BlueROV2 nasce em −1,5; alvo do barco em z = 0. Os v1 têm `include_state=False` por padrão (só
+    imagem): o alvo relativo só entra neles com `include_state=True`.
+  - T10 `diag_termino.py` ação aleatória, mediana de passos por episódio v0 → v1: BlueROV2Dock 2 → **128**,
+    DjiMatriceLand 6 → **35**, BlueROV2Nav 21 → **76**, BlueROV2TrajectoryFollower 26 → **101**, DjiMatriceNav 7 → **47**;
+    `out_of_bounds` 0% nos subaquáticos e no Land.
+  - T11 pilotos TD3 de 5000 passos: 3 × `exit 0`; mediana de passos/ep no Dock 2 → 86 (aleatório) e 3 → 28 (aprendendo);
+    Land 4,5 → 39 e 5 → 19. **BlueBoatNav volta a "girar parado" (−231 por episódio) logo que o TD3 começa a aprender:
+    o problema dele é do TD3 (ação travada nos extremos), fora desta spec.** Dock/Land encurtam ao aprender (pode ser o
+    incentivo de terminar cedo com `stable` até −3/passo entre 35° e 60°): acompanhar nas curvas dos 250k.
+- Merge `spec/ajuste-ambientes` → `testes-ambientes` (`d74229e`); no checkout principal: 66 testes, 54 ids, submódulo
+  `ff452dc`. Removidas as cópias soltas de `tools/diag_politica.py`/`diag_termino.py` (versões oficiais na branch).
+- `treinos/cluster/LEIAME.md`: os 250k pedem `git pull && git submodule update --init` (submódulo `ff452dc`); como
+  reproduzir a linha de base (`reward_version=v0`, `env_version=v0`).
+
+## 2026-10-20 — Início dos 250k no PC do lab
+
+- Comando (PC do lab, `nautec`): `git pull && git submodule update --init` (submódulo `ff452dc`) e a fila do `treinos/cluster/LEIAME.md` com `runs_250k.csv`, `STEPS=250000`, `EXTRA="eval_freq=250000"`, `WORKERS=3`.
+- Resultado: fila iniciada às 04:06:59 (8 runs, GPU 0). w0 DjiMatriceLand-v0 às 04:06:59; w2 BlueROV2Dock-v0 às 04:07:59; w1 esperou VRAM (`MIN_VRAM_MB=4000`) e começou o DjiMatriceNav-v0 às 04:08:59. 3 processos python na GPU (294 MiB cada no `--query-compute-apps`; o Holodeck é processo gráfico e não aparece nessa consulta). `estado.csv` só com cabeçalho (normal: uma linha por run terminado).
+- Observação: o `[1] + done` do zsh logo após o comando é o `setsid` saindo depois de criar o processo novo; a fila continua (`fila_cluster.sh` PIDs 7338/7350 sob `systemd-inhibit` 7337).
+- Estimativa: ~27 h para os 8 runs.
+
+## 2026-10-20 — Spec `colapso-blueboat` (T1–T12)
+- Pedido: "escreve a spec do colapso do BlueBoatNav"; requisitos, design e tarefas aprovados; "aprovado, pode fazer da T1 à T12".
+- Branch `spec/colapso-blueboat` (worktree `.claude/worktrees/colapso-blueboat`), submódulo `9558348` no fork `ttszin/biguagym`.
+- Diagnóstico (`tools/diag_referencia.py`, novo): com a recompensa de hoje (v1) a ordem já é controlador (+55) > parado (+1) >
+  aleatória (−27) > girar (−241): o colapso do TD3 é de aprendizado, não de recompensa; o controlador chega a 0,75 m mas nunca
+  entra no raio de 0,15 m, e sai da área quando o alvo está na borda.
+- Mudança: `env_version="v2"` (padrão novo), igual à v1 exceto no BlueBoatNav: alvo a ≥ 3 m da borda, raio de sucesso de 1 m,
+  ação em [−1, 1] convertida para rad/s no ambiente. Com a v2 o controlador tem 6/6 sucessos (+12,6 > parado +3,8 > girar −237).
+- `tools/diag_politica.py`: argumentos de versão e métricas de saturação/distância. `pytest tests/` → 90 passed. Smoke
+  BlueBoatNav-v0/v1/v2 ok; 54 ids; 0 simuladores sobrando em todos os testes.
+- Pendente: T13 (piloto TD3 de 15k, ~25 min, pede autorização) e T14 (critérios e merge). Detalhes em `specs/colapso-blueboat/log.md`.
+## 2026-10-23 — Conferência dos 250k no PC do lab
+
+- Comando (PC do lab): `pgrep -af "fila_cluster|run.py"`, `column -s, -t < treinos/cluster/saida_250k/estado.csv`, `tail -5 treinos/cluster/saida_250k/fila.log`, contagem de processos do simulador.
+- Resultado: nenhuma fila ou `run.py` vivo; 0 simuladores. 6/8 runs no `estado.csv`, todos `exit=0`, `sims_ao_fim=0`:
+
+  | Ambiente | Início | Fim | min |
+  |---|---|---|---|
+  | BlueROV2Dock-v0 | 20/10 04:07 | 09:12 | 304 |
+  | DjiMatriceLand-v0 | 20/10 04:06 | 09:44 | 337 |
+  | DjiMatriceNav-v0 | 20/10 04:08 | 12:50 | 521 |
+  | BlueROV2Nav-v0 | 20/10 09:44 | 18:04 | 500 |
+  | BlueROV2TrajectoryFollower-v0 | 20/10 12:50 | 18:44 | 354 |
+  | BlueBoatTrajectoryFollower-v0 | 20/10 18:44 | 22:34 | 229 |
+
+- Problema: **DjiMatriceTrajectoryFollower-v0** (w2, começou ~09:12) e **BlueBoatNav-v0** (w0, começou 18:04:55) não têm linha no `estado.csv` nem "fim" no `fila.log`, e não estão mais rodando. O `timeout` (120 h) não explica. Hipóteses: reinício/logout da máquina ou OOM depois das 22:34 de 20/10. Diagnóstico pedido ao usuário (uptime/last, OOM no journal, fim dos logs dos dois runs, curvas parciais).
+
+## 2026-10-23 — Fim dos 250k no PC do lab (8/8)
+
+- Acesso: AnyDesk do notebook para o PC do lab (autorizado pelo usuário), só comandos de leitura em `treinos/cluster/saida_250k`.
+- O PC do lab reiniciou em 2026-10-22 13:09 (`uptime -s`), o que explica a interrupção dos 2 runs. O usuário relançou a fila; ela pulou os 6 `.ok` e refez os 2 do zero (seed 0, mesmos padrões da `aafb960`: BlueBoatNav na v1).
+- Resultado (`estado.csv`): ambos `exit=0`, `sims_ao_fim=0`:
+  - BlueBoatNav-v0: 23/10 10:54 → 16:38 (344 min).
+  - DjiMatriceTrajectoryFollower-v0: 23/10 10:53 → 20:32 (579 min).
+- `fila.log`: "fila concluída" às 20:34:29; `runs/*/.ok` = 8; 0 `run.py` e 0 simuladores vivos às 21:22.
+- Próximo: copiar `saida_250k` (curves/logs) para o notebook e analisar as curvas.
+
+## 2026-10-23 — Script de curvas de aprendizado
+
+- Arquivo novo: `tools/curvas_aprendizado.py` (análise, não muda ambiente/agente). Motivo: mostrar que as tarefas são
+  aprendíveis comparando a recompensa por episódio da fase aleatória do TD3 (`learning_starts=25000`) com o fim do treino,
+  em blocos de 5k passos, mais o tamanho dos episódios e as avaliações do `eval.log`. As curvas não têm coluna de sucesso.
+- `--exportar blocos.csv` gera um resumo pequeno (~10 KB) para trazer do PC do lab sem copiar as curvas inteiras.
+- Teste: `python tools/curvas_aprendizado.py treinos/100k --png ...` reproduz a tabela dos 100k (2026-10-11).
+- Pendente: dados dos 250k (o notebook bloqueou a tela às 21:28 e o AnyDesk ficou inacessível).
+
+## 2026-10-23 — Curvas de aprendizado dos 250k (TD3, seed 0, recompensa v1, env v1)
+
+- Dados: resumo por blocos de 5k gerado no PC do lab (mesmo cálculo de `tools/curvas_aprendizado.py --exportar`,
+  digitado pelo AnyDesk) e trazido pela área de transferência (25 136 bytes, 417 linhas, conferido com `wc`).
+  Salvo em `treinos/cluster/saida_250k/blocos.csv`; figura `treinos/cluster/saida_250k/curvas_250k.png`.
+- Comando: `python tools/curvas_aprendizado.py --blocos treinos/cluster/saida_250k/blocos.csv --png ...`
+
+| Ambiente | R aleatória (0–25k) | R final (225–250k) | Passos/ep (aleat. → final) | Eval 0 → 250k |
+|---|---|---|---|---|
+| BlueROV2Nav | −194 | −18,8 | 124 → 28 | −46,8 → −18,8 |
+| DjiMatriceLand | −196 | −64,9 | 40 → 75 | −34,7 → −48,7 |
+| BlueROV2TrajectoryFollower | −121 | −31,2 | 127 → 80 | 25,5 → −30,8 |
+| DjiMatriceNav | −103 | −16,9 | 50 → 27 | −38,9 → −16,4 |
+| DjiMatriceTrajectoryFollower | −60,9 | −10,3 | 49 → 22 | −14,7 → −10,0 |
+| BlueBoatNav | −26,5 | −23,7 | 400 → 59 | −215 → −23,4 |
+| BlueROV2Dock | −211 | −341 | 123 → 129 | −299 → −337 |
+| BlueBoatTrajectoryFollower | 56,4 | −155 | 507 → 590 | −175 → −184 |
+
+- Leitura: em 5/8 a recompensa de treino sobe muito acima da fase aleatória logo após os 25k e fica plana; mas a faixa
+  p25–p75 quase some e o tamanho do episódio fica constante (27, 22, 28, 80, 75 passos), o que sugere política
+  convergida para um comportamento fixo (mesmo fim em todo episódio), não necessariamente dirigida ao alvo.
+  Dock: bom entre 30k e 50k (−25, 28 passos) e depois cai para −340. BlueBoatTrajectory: pior que o aleatório.
+  BlueBoatNav (v1): parou de girar (eval −215 → −23), mas a recompensa de treino fica no nível do aleatório.
+- Limitação: as curvas não registram sucesso nem motivo de término. Próximo passo proposto: `diag_politica.py` com o
+  `actor_last` de cada run no PC do lab (motivo de término, distância final), antes de afirmar aprendizado no artigo.
+
+## 2026-10-23 — Avaliação das políticas dos 250k (preparação)
+
+- Autorizado pelo usuário: `diag_politica` e gráficos úteis. O `diag_politica.py` do lab fixa `reward_version='v0'`
+  (os 250k usaram v1), então foi criado `tools/avaliar_politica.py`: TD3 (`actor_last.pt`) × aleatória nos mesmos
+  alvos (rng do alvo refeito por episódio), 10 episódios cada, com motivo de término, passos, retorno, distância ao alvo
+  (início/mínima/fim), progresso (Trajectory), saturação e variação da ação entre episódios, trajetória XYZ.
+  `tools/graficos_avaliacao.py` gera `tabela.md`, `motivos.png`, `distancias.png` e `trajetorias.png`.
+- Teste no notebook: `avaliar_politica.py DjiMatriceNav-v0 treinos/100k/.../actor_last.pt ... 2 v0 v0` → ok, 0
+  simuladores no fim. O ator dos 100k do DjiMatriceNav dá ação constante `[0, 592, 592, 592]` (desvio 0) e tomba em 3
+  passos (tilt) — confirma a suspeita de comportamento fixo.
+- Commit `bb16fac` enviado ao origin (`testes-ambientes`) para o `git pull` no PC do lab (fila terminada).
+- Pendente: rodar no PC do lab (o notebook bloqueou a tela às 21:39).
+
+## 2026-10-25 — Avaliação das políticas dos 250k (TD3 × aleatória, 10 episódios, mesmos alvos)
+
+- Rodada no PC do lab em 2026-10-23 21:44 (`tools/avaliar_politica.py`, `actor_last.pt`, `reward_version=v1`,
+  `env_version=v1`, 3 em paralelo); 8/8 JSON, 0 simuladores no fim. Trazida pelo AnyDesk (tar.xz + base64 na área de
+  transferência, 19 276 bytes, md5 `4f787535…` conferido). Em `treinos/cluster/saida_250k/aval/` e `aval/graficos/`
+  (`tabela.md`, `motivos.png`, `distancias.png`, `trajetorias.png`).
+- Resultado: **0% de sucesso em todos os ambientes, nas duas políticas.** A ação do TD3 é 100% saturada e idêntica em
+  todos os episódios (variação entre episódios 0,000): a política ignora a observação.
+
+| Ambiente | TD3: término (passos) | Aleatória: término | Por onde o TD3 sai | Ação do TD3 |
+|---|---|---|---|---|
+| BlueBoatNav | out_of_bounds 10/10 (57) | timeout 10/10 | x > 110 (reta) | [288, 288] |
+| BlueBoatTraj | timeout 10/10 (600) | timeout 8, oob 2 | não sai (gira parado) | [288, −296] |
+| BlueROV2Dock | out_of_bounds 10/10 (127) | tilt 6, oob 3, timeout 1 | z (fundo) | constante saturada |
+| BlueROV2Nav | out_of_bounds 10/10 (28) | tilt 6, oob 3, timeout 1 | z > −0,1 (superfície) | constante saturada |
+| BlueROV2Traj | out_of_bounds 10/10 (78) | tilt 7, oob 3 | z (fundo) | constante saturada |
+| DjiMatriceLand | out_of_bounds 10/10 (63) | hard_landing 7, tilt 3 | z > 10 (sobe) | [0, 592, 0, 592] |
+| DjiMatriceNav | out_of_bounds 10/10 (27) | oob 6, tilt 4 | z < 0 (motores desligados, cai) | [0, 0, 0, 0] |
+| DjiMatriceTraj | out_of_bounds 10/10 (21) | oob 6, tilt 4 | z > 10 (sobe) | [592 ×4] |
+
+- Leitura: a "melhora" das curvas de treino é o TD3 encontrando o jeito mais barato de encerrar o episódio (sair da área
+  custa a penalidade fixa de −10 da v1, menos que acumular a recompensa negativa de forma). Não há evidência de
+  aprendizado dirigido ao alvo; as tarefas não ficam demonstradas como aprendíveis por esses runs. Mesmo padrão do
+  colapso do BlueBoatNav (spec `colapso-blueboat`): ação crua em rad/s + ator saturado num canto.
+- A conferir: no BlueROV2Dock, `_bounds` em z aparece como [−0,1, −10] (mínimo > máximo).
+
+## 2026-10-25 — Figura de recompensa dos 250k (para o artigo)
+
+- Pedido do usuário: só mostrar que a recompensa média sobe no treino (não é preciso aprender a tarefa). A taxa de
+  sucesso não é gravada no treino e foi 0% na avaliação, então a métrica é a recompensa média por episódio.
+- Arquivo novo: `tools/figura_recompensa.py` (lê `blocos.csv`; um painel por ambiente; média e p25–p75 por bloco de 5k;
+  faixa cinza = 25k passos de ações aleatórias; tracejado = média da fase aleatória).
+- Saída: `treinos/cluster/saida_250k/recompensa_250k.png` e `.pdf`.
+- Sobem: BlueROV2Nav (−194 → −19), DjiMatriceLand (−196 → −65), BlueROV2Trajectory (−121 → −31), DjiMatriceNav
+  (−103 → −17), DjiMatriceTrajectory (−61 → −10). Não sobem: BlueBoatNav (−27 → −24, igual ao aleatório),
+  BlueROV2Dock (−211 → −341), BlueBoatTrajectory (56 → −155).
+
+## 2026-10-25 — Pilotos v2 dos barcos, Dock seed 1 e 250k v2 (PC do lab)
+
+- Detalhes no `specs/colapso-blueboat/log.md` (T13, T15). Resumo: com a ação normalizada (v2) o
+  BlueBoatTrajectoryFollower passou de girar parado (v1) para **sucesso 10/10** no piloto de 15k; o BlueBoatNav ainda
+  sai da área 10/10. BlueROV2Dock seed 1 (v1) sobe de −185 para −52 e se mantém. Seed 2 do Dock e os 250k v2 dos dois
+  barcos (`treinos/cluster/saida_250k_v2`) rodando desde 10:09 e 16:25.
+- Notebook: aviso do KDE às 03:59 de que o SSD `/dev/nvme0n1` (SM2P41C8-512GC5) "provavelmente vai falhar em breve";
+  memória livre ~1,3 GB de 15,7 GB (o Claude Code cancelou esperas em segundo plano por falta de memória).
+
+## 2026-10-29 — Curvas dos 250k v2 dos barcos e do Dock (3 seeds); figura atualizada
+
+- Trazidas do PC do lab pelo AnyDesk (tar.xz + base64 na área de transferência, 465 976 bytes, md5 `d25ae54b…`
+  conferido): `treinos/cluster/saida_250k_v2/curves/` (barcos, v2) e
+  `treinos/cluster/saida_250k/curves_dock_3seeds/td3-state-BlueROV2Dock_v0.csv` (seeds 0, 1, 2 até 249 999).
+- Recompensa média por bloco de 25k (aleatória → últimos 25k):
+  - BlueBoatTrajectoryFollower v2: 68 → 419 (v1: 56 → −155).
+  - BlueBoatNav v2: −27 → −24 (plano, igual ao aleatório; v1: −27 → −24).
+  - BlueROV2Dock: seed 0 −211 → −342 (desaba); seeds 1 e 2 −185/−218 → −52 (sobem e ficam). Média dos 3: −204 → −78.
+- Figura nova: `treinos/cluster/saida_250k/recompensa_250k_atual.png/.pdf` (`blocos_atual.csv`): 5 ambientes com o seed
+  0 de antes, os 2 barcos na v2 e o Dock com os 3 seeds juntos (sem escolher seed). **7/8 sobem**; só o BlueBoatNav não.
