@@ -23,7 +23,7 @@ passos (regra 2). Depois de cada tarefa que abre o simulador: conferir órfãos 
   - Verificação: `bash -n tools/monitor_sim.sh`; `timeout 25 bash tools/monitor_sim.sh /tmp/x.csv` → 2–3 linhas com
     0 processos; `python -c "import ast; ast.parse(open('tools/teste_close.py').read())"` → sem erro.
 
-- [ ] T2b — `tools/teste_vazamento.sbatch` e worktree no cluster2 (mudança de 2026-12-06)
+- [x] T2b — `tools/teste_vazamento.sbatch` e worktree no cluster2 (mudança de 2026-12-06)
   - Script com `TESTE=base|close|r4r5|r6` e `COMMIT=<sha>`, como no design; worktree `~/vazamento-simulador` no cluster2.
   - Verificação: `bash -n tools/teste_vazamento.sbatch`; no cluster2, `git -C ~/vazamento-simulador log --oneline -1` e
     `git -C ~/vazamento-simulador/biguagym log --oneline -1` → os commits da branch.

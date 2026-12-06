@@ -50,3 +50,18 @@
 - Conclusão: o plano de verificação (testes no notebook) estava errado. `design.md` e `tasks.md` voltaram para
   `Status: rascunho` com a "Mudança de 2026-12-06" (testes no cluster2 via `tools/teste_vazamento.sbatch`, e a tarefa
   nova T2b). Aguardando aprovação.
+
+## 2026-12-06 — T2b: `tools/teste_vazamento.sbatch` e worktree no cluster2 (mudança aprovada)
+
+- Mudança de 2026-12-06 (testes no cluster2) aprovada pelo usuário (`79b51bc`).
+- Novo `tools/teste_vazamento.sbatch` (`b99acf5`): `TESTE=base|close|r5|r6`, `COMMIT` (padrão
+  `origin/spec/vazamento-simulador`), `-p v100 -w cluster2 --exclusive`, `hydra/launcher=basic`, `logs_path` e
+  `curves_path` por teste (assim o `seed_curves` não pula a seed 0 entre testes), `monitor_sim.sh` junto, resumo no `.out`.
+  `bash -n` → ok.
+- No cluster2 (pelo login, via tela do lab cedida pela tcc): `git worktree add ~/vazamento-simulador -b
+  spec/vazamento-simulador origin/spec/vazamento-simulador` a partir do `~/biguagym-v0.1.0` (o checkout dos treinos não
+  mudou) e `git submodule update --init`.
+- Verificação: `git log --oneline -1` → `b99acf5`; submódulo → `364ba77`; `~/.local/share/biguasim/1.1.0/worlds` →
+  `SkyDive`; `/home` 83%.
+- Observação: o home do login é outro disco; o `sbatch` lê o script do login, então o script é copiado da branch
+  (`git show origin/spec/vazamento-simulador:tools/teste_vazamento.sbatch > ~/teste_vazamento.sbatch`) antes de cada envio.
