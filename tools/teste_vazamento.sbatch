@@ -30,7 +30,7 @@ nsim() { pgrep -c -f '[B]inaries/Linux/Holodeck'; }
 cd "$REPO" || exit 1
 git fetch -q origin && git checkout -q --detach "$COMMIT" && git submodule update -q --init || exit 1
 D=$REPO/logs/vazamento/${TESTE}_${SLURM_JOB_ID:-local}
-mkdir -p "$D"
+mkdir -p "$D/curves"   # o seed_curves não cria a pasta
 echo "$(date +%F_%T) $(hostname) TESTE=$TESTE git $(git log --oneline -1 | cut -c1-70) | submódulo $(git -C biguagym log --oneline -1 | cut -c1-50)"
 echo "processos Holodeck no início: $(nsim)"
 bash tools/monitor_sim.sh "$D/monitor.csv" 10 &
@@ -84,5 +84,5 @@ esac
 sleep 15
 echo "processos Holodeck no fim: $(nsim)"
 kill "$mon"
-awk -F, 'NR > 1 && $2 > m {m = $2} NR > 1 {v = $3} END {print "monitor: máx. processos", m, "| VRAM no fim", v, "MB"}' "$D/monitor.csv"
+awk -F, 'BEGIN {m = 0} NR > 1 && $2 > m {m = $2} NR > 1 {v = $3} END {print "monitor: máx. processos", m, "| VRAM no fim", v, "MB"}' "$D/monitor.csv"
 echo "$(date +%F_%T) FIM_TESTE $D"
