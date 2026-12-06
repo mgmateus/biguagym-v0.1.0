@@ -1,8 +1,8 @@
-Status: aprovado
+Status: rascunho
 
 # vazamento-simulador — Tarefas
 
-Base: `requirements.md` e `design.md` aprovados (2026-12-03). Testes T3–T6 no notebook, com o biguasim 1.1.0 do clone
+Base: `requirements.md` e `design.md` aprovados (2026-12-03). Testes T3–T6 ~~no notebook~~ **no cluster2 via `tools/teste_vazamento.sbatch`** (mudança de 2026-12-06 no design), com o biguasim 1.1.0 do clone
 de treino e `HydroneGotoPilares-v0` + td3. A T8 é no cluster2 e depende do Slurm voltar. Todos os treinos ≤ 3000
 passos (regra 2). Depois de cada tarefa que abre o simulador: conferir órfãos (`ps aux | grep -i -E
 "biguasim|holodeck|unreal"`, regra 3) e registrar no `specs/vazamento-simulador/log.md`.
@@ -23,10 +23,15 @@ passos (regra 2). Depois de cada tarefa que abre o simulador: conferir órfãos 
   - Verificação: `bash -n tools/monitor_sim.sh`; `timeout 25 bash tools/monitor_sim.sh /tmp/x.csv` → 2–3 linhas com
     0 processos; `python -c "import ast; ast.parse(open('tools/teste_close.py').read())"` → sem erro.
 
+- [ ] T2b — `tools/teste_vazamento.sbatch` e worktree no cluster2 (mudança de 2026-12-06)
+  - Script com `TESTE=base|close|r4r5|r6` e `COMMIT=<sha>`, como no design; worktree `~/vazamento-simulador` no cluster2.
+  - Verificação: `bash -n tools/teste_vazamento.sbatch`; no cluster2, `git -C ~/vazamento-simulador log --oneline -1` e
+    `git -C ~/vazamento-simulador/biguagym log --oneline -1` → os commits da branch.
+
 - [ ] T3 — ⏱ Linha de base, antes da correção (reproduz o vazamento)
   - Verificação: `python run.py env=HydroneGotoPilares-v0 agent=td3 num_train_steps=2000 eval_freq=500
     num_eval_episodes=1 runs=1 agent.learning_starts=500` + `monitor_sim.sh` → o nº de processos sobe +1 a cada
-    avaliação (passos 0, 500, 1000, 1500 e a final: até 6) e a VRAM sobe junto. Se a VRAM do notebook (6 GB) chegar
+    avaliação (passos 0, 500, 1000, 1500 e a final: até 6) e a VRAM sobe junto. Se a VRAM (32 GB no cluster2) chegar
     a ~90%, interromper. Com ≥ 4 processos o vazamento já está demonstrado. CSV e conclusão no `log.md`.
 
 - [ ] T4 — `BiguaGymEnv.close()` encerra o simulador (submódulo) (R1, R2, R3)

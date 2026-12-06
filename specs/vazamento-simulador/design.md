@@ -1,4 +1,4 @@
-Status: aprovado
+Status: rascunho
 
 # vazamento-simulador — Design
 
@@ -154,7 +154,7 @@ leva bem menos que isso (`wait(10)` cada). Com SIGKILL e OOM-killer nada roda (f
 ## Plano de verificação
 
 Medição em todos os testes: `tools/monitor_sim.sh <saida.csv>` em paralelo (processos Holodeck e VRAM a cada 10 s).
-Testes no notebook com `HydroneGotoPilares-v0` + td3 (biguasim 1.1.0 do clone de treino), menos o R7 (cluster). Todos
+~~Testes no notebook~~ **Testes no cluster2** (ver "Mudança de 2026-12-06" abaixo) com `HydroneGotoPilares-v0` + td3 (biguasim 1.1.0), e o R7 com `-v1` + cuprl. Todos
 ≤ 3000 passos. Depois de cada um, conferir órfãos (regra 3).
 
 | Requisito | Como verificar |
@@ -167,3 +167,27 @@ Testes no notebook com `HydroneGotoPilares-v0` + td3 (biguasim 1.1.0 do clone de
 | R5 | `python run.py ... num_train_steps=1000 eval_freq=500 runs=2` + monitor → durante a seed 1, só os processos dela; 0 processos depois que o `run.py` sai. |
 | R6 | o `run.py` de R4, com `kill -INT <pid>` durante uma avaliação; depois `kill -TERM <pid>`; depois `timeout -s TERM 60 python run.py ...` → em todos, 0 processos Holodeck ~15 s depois, e o `saida.log` mostra a saída limpa. |
 | R7 | depois do merge na `spec/rotacao-hydrone`, no cluster2: `HydroneGotoPilares-v1` + cuprl, `num_train_steps=3000 eval_freq=1000 agent.learning_starts=500` + monitor → processos ≤ 2; observação com a mesma forma, recompensa e perdas finitas, como no piloto de novembro. Junto, o benchmark (`bench_paralelo.sbatch`) já roda com a correção. |
+
+## Mudança de 2026-12-06 — testes no cluster2, não no notebook (aguarda aprovação)
+
+**O que estava errado:** o plano previa as T3–T6 no notebook. Ao rodar a T3 (2026-12-06 00:32), o `run.py` falhou com
+`biguasim.exceptions.NotFoundException: Package `SkyDive` not found!`. O notebook só tem os mundos da 1.0.0
+(`~/.local/share/biguasim/1.1.0/worlds` está vazio), e o servidor de mundos da 1.1.0 só responde na rede da universidade.
+O `HydroneGotoPilares` (e qualquer ambiente na 1.1.0) não abre no notebook. O lab tem a 1.1.0, mas está ocupado pela
+sessão tcc (pediu para não abrir outro BiguaSim lá).
+
+**Mudança proposta:** rodar as verificações das T3–T6 no **cluster2** (livre; 1.1.0 com SkyDive; V100S 32 GB), via Slurm:
+- uma worktree própria no cluster2 (`~/vazamento-simulador`, branch `spec/vazamento-simulador`, com o submódulo), sem
+  mexer no checkout usado pelos treinos (`~/biguagym-v0.1.0`);
+- um script novo `tools/teste_vazamento.sbatch` (ferramenta de teste, como o `monitor_sim.sh`) que recebe `TESTE=base|close|
+  r4r5|r6`, faz `git checkout` do commit pedido, roda o `monitor_sim.sh` junto e grava tudo em
+  `logs/vazamento/<teste>_<job>/` (CSV do monitor, `saida.log`, `summary`). No R6, o próprio script manda `kill -INT` (durante
+  uma avaliação), `kill -TERM` (durante o treino) e usa `timeout -s TERM`, e mede os processos 15 s depois;
+- leio os resultados pelo login (via a tela do lab, pedindo a vez à tcc).
+
+**O que não muda:** a solução (§1–§5), os comandos de cada verificação, os critérios (≤ 2 processos, VRAM estável ± 300 MB,
+`.mp4` íntegro, 0 processos depois de sinais), o limite de ≤ 3000 passos. Só o lugar onde os testes rodam. O critério
+"VRAM até ~90% dos 6 GB" da T3 vira "até ~90% dos 32 GB"; com ≥ 4 processos o vazamento já está demonstrado.
+
+**Risco:** o monitor conta os processos Holodeck do nó inteiro (`pgrep`). Rodo com `-w cluster2 --exclusive` para não haver
+simuladores de outras pessoas no nó durante a medição.

@@ -34,3 +34,19 @@
   `0,-1`.
 - **Bloqueio para as T3–T6:** sem reiniciar o notebook, o torch não vê a GPU e o simulador (Vulkan) provavelmente não
   abre; também não há como medir a VRAM. É preciso reiniciar o notebook antes da T3.
+
+## 2026-12-06 — T3 (tentativas no notebook): bloqueada; design precisa mudar
+
+- Notebook reiniciado (2026-12-05 23:59) para corrigir o driver: `nvidia-smi` ok (580.196.07, RTX 3050 6 GB, 141 MiB),
+  `torch.cuda.is_available()` → True.
+- 00:20 — `python run.py ...` (Python do sistema) → `ModuleNotFoundError: No module named 'termcolor'`. Erro meu: o
+  ambiente certo é `~/venv-biguagym/bin/python`. (`saida_falha_termcolor.log`)
+- 00:21 — com o venv: `Could not find 'hydra/launcher/joblib'` (o `config.yaml` usa joblib; as filas passam
+  `hydra/launcher=basic`). O monitor não percebeu porque o `pgrep -f` casava com o shell que lançou o comando.
+  (`saida_falha_joblib.log`)
+- 00:32 — com `hydra/launcher=basic`: `biguasim.exceptions.NotFoundException: Package `SkyDive` not found!`. O notebook
+  não tem os mundos da 1.1.0 (`~/.local/share/biguasim/1.1.0/worlds` vazio; o servidor de mundos só responde na rede
+  da universidade). Nenhum simulador chegou a abrir; monitor: 0 processos o tempo todo.
+- Conclusão: o plano de verificação (testes no notebook) estava errado. `design.md` e `tasks.md` voltaram para
+  `Status: rascunho` com a "Mudança de 2026-12-06" (testes no cluster2 via `tools/teste_vazamento.sbatch`, e a tarefa
+  nova T2b). Aguardando aprovação.
