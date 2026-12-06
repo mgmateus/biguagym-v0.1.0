@@ -1,4 +1,4 @@
-Status: rascunho
+Status: aprovado
 
 # vazamento-simulador — Tarefas
 
