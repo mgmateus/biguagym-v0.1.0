@@ -173,3 +173,22 @@
   2026-12-07 00:59).
 - 2026-12-07 01:00: cluster1 com 3 processos Holodeck (só os de treino), GPU 0 (Unreal) 6,8 GB, GPU 1 (PyTorch) 97% /
   3,9 GB, 34 GB de RAM livres; passos 19 826 / 19 497 / 19 355 em 3 h 20 min → **~1,65 passos/s por seed** (1M ≈ 7 dias).
+
+## 2026-12-07 — T9: critérios de aceitação
+
+Todos no cluster2 (mudança aprovada em 2026-12-06), `HydroneGotoPilares-v0` + td3, salvo o R7. Monitor em
+`~/vazamento-simulador/logs/vazamento/<teste>_<job>/monitor.csv` no cluster2.
+
+| Requisito | Comando (job) | Resultado | Passou? |
+|---|---|---|---|
+| Linha de base | `TESTE=base COMMIT=b82a459` (2740) | 1→2→3→4→5→6 processos (+1 por avaliação), VRAM 2,9→12,4 GB | vazamento reproduzido |
+| R1 | `smoke_test.py --steps 50` (2741) | `sim_alive_after_env_close: false` | ✅ |
+| R2 | `tools/teste_close.py` (2741) | 2× `close()` e `close()` sem `_env`: sem exceção, 0 processos | ✅ |
+| R3 | `TESTE=base COMMIT=285bcc8` (2742) | `eval_0.mp4` abre, 184 quadros | ✅ |
+| R4 | idem (2742) | máx. 2 processos; VRAM com 1 processo 2711→2639→2685→2301 MB, sem subir (−410 MB, oscilação do PyTorch) | ✅ |
+| R5 | `TESTE=r5 COMMIT=285bcc8` (2743) | máx. 2; na troca de seed só os processos da seed 1; 0 no fim | ✅ |
+| R6 | `TESTE=r6 COMMIT=43d622a` (2747) | INT na avaliação, TERM no treino, `timeout -s TERM 90`: 0 processos 15 s depois em todos; sem traceback de `atexit`; `scancel` (2744): 0 processos | ✅ |
+| R7 | `TESTE=v1 COMMIT=01919ff` (2749) + merge na `spec/rotacao-hydrone` (`01919ff`, submódulo `363e19a`) | `-v1` + cuprl: máx. 2, perdas finitas, 0 nan/inf; 0 no fim | ✅ |
+
+- Órfãos: 0 processos Holodeck no cluster2 depois de cada job; no notebook nenhum simulador chegou a abrir.
+- Resumo também no `TESTES.md`. **Spec concluída.**

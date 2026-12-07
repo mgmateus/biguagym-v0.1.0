@@ -1865,3 +1865,19 @@ Pedido do usuário: "aprovado, pode fazer da T1 à T12". Detalhes em `specs/ajus
   - BlueROV2Dock: seed 0 −211 → −342 (desaba); seeds 1 e 2 −185/−218 → −52 (sobem e ficam). Média dos 3: −204 → −78.
 - Figura nova: `treinos/cluster/saida_250k/recompensa_250k_atual.png/.pdf` (`blocos_atual.csv`): 5 ambientes com o seed
   0 de antes, os 2 barcos na v2 e o Dock com os 3 seeds juntos (sem escolher seed). **7/8 sobem**; só o BlueBoatNav não.
+
+## 2026-12-07 — Spec `vazamento-simulador` concluída
+
+- **Problema:** `BiguaGymEnv.close()` só fazia `del self._env`; o `atexit` do biguasim segurava a referência e cada
+  avaliação do `Workspace` deixava um simulador (Unreal) aberto. Linha de base no cluster2 (job 2740): 1→6 processos e
+  VRAM 2,9→12,4 GB em 2000 passos com `eval_freq=500`. Num treino de 1M com `eval_freq=100000` seriam 11 simuladores.
+- **Correção:** `close()` chama `__on_exit__()` do biguasim e tira o registro do `atexit` (submódulo `363e19a`);
+  `try/finally` no `Workspace.evaluate()`/`train()` (`285bcc8`); SIGTERM/SIGHUP viram `SystemExit` no `run.py` (`43d622a`).
+  Na branch de treino `spec/rotacao-hydrone` em `01919ff`.
+- **Verificação (cluster2, jobs 2741–2749):** máx. 2 processos por `run.py`, VRAM estável, `.mp4` íntegro, `runs=2` ok,
+  0 processos depois de Ctrl+C, `kill -TERM`, `timeout` e `scancel`; `-v1` + cuprl ok. Detalhes em
+  `specs/vazamento-simulador/log.md`.
+- **Não muda resultados:** só o ciclo de vida dos processos.
+- Os testes foram para o cluster2 porque o notebook não tem os mundos da BiguaSim 1.1.0 (mudança aprovada no design).
+- **Relançamento:** 5 seeds × 1M do `HydroneGotoPilares-v1` + cuprl com a correção — jobs 2751 (cluster1, seeds 0–2) e
+  2754 (cluster2, seeds 3–4); ~1,65 passos/s por seed (≈ 7 dias). Sem checkpoint ainda (spec `retomada-treino`).

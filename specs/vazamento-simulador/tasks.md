@@ -66,6 +66,6 @@ passos (regra 2). Depois de cada tarefa que abre o simulador: conferir órfãos 
   - Verificação: processos ≤ 2 em todas as amostras; observação com a mesma forma; recompensa e perdas finitas
     (`train.log`), como no piloto de novembro.
 
-- [ ] T9 — ⏱ Verificar todos os critérios de aceitação do `requirements.md`
+- [x] T9 — ⏱ Verificar todos os critérios de aceitação do `requirements.md`
   - Verificação: tabela "Critérios de aceitação" preenchida no `log.md` (linha de base, R1–R7: comando, resultado,
     passou/falhou, CSV do monitor); nenhum processo órfão; resumo também no `TESTES.md`.
