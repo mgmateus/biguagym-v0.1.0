@@ -140,3 +140,55 @@
   - nenhum traceback de `atexit`; monitor: máx. 2 processos; 0 no fim.
 - **Passou (R6).** Observação: com SIGTERM a saída do Hydra é 1 (e não 143) por causa do `SignalError`; as filas
   tratam qualquer saída ≠ 0 como erro, o que é o esperado para um run interrompido.
+
+## 2026-12-06 — T7: correção levada para a branch de treino `spec/rotacao-hydrone` (R7)
+
+- Submódulo (worktree `goto`): `git fetch git@github.com:ttszin/biguagym.git spec/vazamento-simulador` e
+  `git merge --ff-only FETCH_HEAD` → `spec/rotacao-hydrone` em `363e19a`; push no fork `ttszin` (SSH).
+- Repositório (worktree `goto`): `git merge --no-ff spec/vazamento-simulador` → `01919ff`; push no `origin` (`mgmateus`).
+  Nada em `hydrone-furg/*`.
+- Verificação: `git log --oneline -3` mostra o merge `01919ff`; `grep -n "__on_exit__" biguagym/core/base_env.py` →
+  linha 658; `git status` limpo e igual ao `origin/spec/rotacao-hydrone`; `git ls-remote` do fork `ttszin` →
+  `spec/rotacao-hydrone` = `363e19a`.
+- `tools/teste_vazamento.sbatch` ganhou `TESTE=v1` (comando da T8).
+- **Passou (R7, parte de código).**
+
+## 2026-12-06 — T8: `-v1` + cuprl no cluster2 com a correção (commit `01919ff`; job 2749)
+
+- `TESTE=v1 COMMIT=01919ff` (`run.py hydra/launcher=basic env=HydroneGotoPilares-v1 agent=cuprl num_train_steps=3000
+  eval_freq=1000 num_eval_episodes=1 agent.learning_starts=500 runs=1`) → 24 min 58 s, `run.py: saída 0`.
+- Avaliações nos passos 1037, 2109 e 2999 (`mean_ep_reward` −1,021 / −1,039 / −1,037). `train.log` com
+  `critic_loss` ~0,035–0,065, `actor_loss` ~−1,5 a −1,8, `curl_loss` ~4,5–4,8, `alpha` ~0,089; **0 linhas com nan/inf**.
+- Monitor: máx. **2** processos; 0 no fim. Observação com a mesma forma (o CUPRL montou e treinou sem erro, como no
+  piloto de novembro).
+- **Passou (R7).**
+
+## 2026-12-06/07 — Relançamento com a correção (fora das tarefas, registrado aqui e no log do Goto)
+
+- Pedido do usuário (2026-12-06): "rode e monitore". `spec/rotacao-hydrone` (`01919ff`) com `git pull` no login, no
+  cluster1 e no cluster2.
+- cluster1: `STEPS=1000000 GPUS=1 BASE=/var/tmp/teteu_bigua/goto_v1_1m sbatch -p v100 -w cluster1 -J goto_v1_1m
+  treinos/cluster/goto_v1_5m.sbatch "0 1 2"` → job **2751** (início 2026-12-06 21:40).
+- cluster2: o mesmo com `BASE=~/biguagym-v0.1.0/treinos/cluster/goto_v1_1m` e seeds `"3 4"` → job **2754** (início
+  2026-12-07 00:59).
+- 2026-12-07 01:00: cluster1 com 3 processos Holodeck (só os de treino), GPU 0 (Unreal) 6,8 GB, GPU 1 (PyTorch) 97% /
+  3,9 GB, 34 GB de RAM livres; passos 19 826 / 19 497 / 19 355 em 3 h 20 min → **~1,65 passos/s por seed** (1M ≈ 7 dias).
+
+## 2026-12-07 — T9: critérios de aceitação
+
+Todos no cluster2 (mudança aprovada em 2026-12-06), `HydroneGotoPilares-v0` + td3, salvo o R7. Monitor em
+`~/vazamento-simulador/logs/vazamento/<teste>_<job>/monitor.csv` no cluster2.
+
+| Requisito | Comando (job) | Resultado | Passou? |
+|---|---|---|---|
+| Linha de base | `TESTE=base COMMIT=b82a459` (2740) | 1→2→3→4→5→6 processos (+1 por avaliação), VRAM 2,9→12,4 GB | vazamento reproduzido |
+| R1 | `smoke_test.py --steps 50` (2741) | `sim_alive_after_env_close: false` | ✅ |
+| R2 | `tools/teste_close.py` (2741) | 2× `close()` e `close()` sem `_env`: sem exceção, 0 processos | ✅ |
+| R3 | `TESTE=base COMMIT=285bcc8` (2742) | `eval_0.mp4` abre, 184 quadros | ✅ |
+| R4 | idem (2742) | máx. 2 processos; VRAM com 1 processo 2711→2639→2685→2301 MB, sem subir (−410 MB, oscilação do PyTorch) | ✅ |
+| R5 | `TESTE=r5 COMMIT=285bcc8` (2743) | máx. 2; na troca de seed só os processos da seed 1; 0 no fim | ✅ |
+| R6 | `TESTE=r6 COMMIT=43d622a` (2747) | INT na avaliação, TERM no treino, `timeout -s TERM 90`: 0 processos 15 s depois em todos; sem traceback de `atexit`; `scancel` (2744): 0 processos | ✅ |
+| R7 | `TESTE=v1 COMMIT=01919ff` (2749) + merge na `spec/rotacao-hydrone` (`01919ff`, submódulo `363e19a`) | `-v1` + cuprl: máx. 2, perdas finitas, 0 nan/inf; 0 no fim | ✅ |
+
+- Órfãos: 0 processos Holodeck no cluster2 depois de cada job; no notebook nenhum simulador chegou a abrir.
+- Resumo também no `TESTES.md`. **Spec concluída.**

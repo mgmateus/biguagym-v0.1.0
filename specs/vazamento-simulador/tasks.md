@@ -54,18 +54,18 @@ passos (regra 2). Depois de cada tarefa que abre o simulador: conferir órfãos 
     <pid>` durante o treino; `timeout -s TERM 90 python run.py ...` → em todas, 0 processos Holodeck ~15 s depois, e o
     `saida.log` mostra a saída (sem traceback de `atexit`).
 
-- [ ] T7 — Levar a correção para a branch de treino (R7)
+- [x] T7 — Levar a correção para a branch de treino (R7)
   - Merge da `spec/vazamento-simulador` na `spec/rotacao-hydrone`, no submódulo e no repositório (worktree `goto`);
     push só no `origin` (fork `mgmateus`) e nos forks `ttszin`. Nunca em `hydrone-furg/*`.
   - Verificação: `git -C .claude/worktrees/goto log --oneline -3` mostra o merge; `grep -n "__on_exit__"
     biguagym/biguagym/core/base_env.py` (ou o caminho do submódulo na worktree `goto`) → presente; `git status` limpo.
 
-- [ ] T8 — ⏱ Teste do `-v1` + cuprl no cluster2 (R7) — **depende do Slurm voltar**
+- [x] T8 — ⏱ Teste do `-v1` + cuprl no cluster2 (R7) — **depende do Slurm voltar**
   - `git pull` no login e no cluster2 (via `srun`); job curto com `HydroneGotoPilares-v1`, `agent=cuprl`,
     `num_train_steps=3000 eval_freq=1000 agent.learning_starts=500` + monitor.
   - Verificação: processos ≤ 2 em todas as amostras; observação com a mesma forma; recompensa e perdas finitas
     (`train.log`), como no piloto de novembro.
 
-- [ ] T9 — ⏱ Verificar todos os critérios de aceitação do `requirements.md`
+- [x] T9 — ⏱ Verificar todos os critérios de aceitação do `requirements.md`
   - Verificação: tabela "Critérios de aceitação" preenchida no `log.md` (linha de base, R1–R7: comando, resultado,
     passou/falhou, CSV do monitor); nenhum processo órfão; resumo também no `TESTES.md`.
