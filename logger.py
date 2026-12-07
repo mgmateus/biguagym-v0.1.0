@@ -517,9 +517,10 @@ class AverageMeter:
 
 
 class MetersGroup:
-    def __init__(self, log_path, file_name, formating):
+    def __init__(self, log_path, file_name, formating, retomar=False):
         self._file_name = os.path.join(log_path, file_name)
-        if os.path.exists(self._file_name):
+        # retomar=True (run retomado de um checkpoint): continua o arquivo em vez de apagá-lo (spec retomada-treino, R7)
+        if os.path.exists(self._file_name) and not retomar:
             os.remove(self._file_name)
         self._formating = formating
         self._meters    = defaultdict(AverageMeter)
@@ -605,7 +606,10 @@ class LogAndDumpCtx:
 # ---------------------------------------------------------------------------
 
 def seed_curves(env_name: str, agent_name: str, obs_type: 'list | str',
-                num_train_steps: int, path: str = None):
+                num_train_steps: int, path: str = None, tem_checkpoint=None):
+    """Escolhe a seed do run pelo CSV da curva: a última seed incompleta (apagando as linhas dela, para recomeçar) ou a
+    seguinte à última completa. ``tem_checkpoint(seed) -> bool`` (spec retomada-treino, R5): se a seed incompleta tem
+    checkpoint, ela é devolvida SEM apagar as linhas; o ``run.py`` corta só as posteriores ao checkpoint (R3)."""
     curves_path = path or make_dir(''.join((get_dir(__file__), 'curves')))
     agent = agent_name.replace('-', '_')
     obs   = '_'.join(obs_type) if isinstance(obs_type, ListConfig) else obs_type
@@ -625,6 +629,8 @@ def seed_curves(env_name: str, agent_name: str, obs_type: 'list | str',
             last_frame = df['frame'].iloc[-1]
             last_seed  = int(df['seed'].iloc[-1])
             if last_frame + 1 < num_train_steps:
+                if tem_checkpoint is not None and tem_checkpoint(last_seed):
+                    return (last_seed, current_curve_path)
                 df = df[df['seed'] != last_seed]
                 df.to_csv(current_curve_path, index=False)
                 return (last_seed, current_curve_path)
@@ -651,12 +657,19 @@ def make_log_dir(env_name: str, agent_name: str, obs_type, run: int = None,
     return make_dir('/'.join((base_dir, f'{env_name}/run_{run}')))
 
 
+def caminho_run(env_name: str, agent_name: str, obs_type, run: int = None, base_path: str = None) -> str:
+    """O mesmo caminho de ``make_log_dir``, sem criar pastas (para procurar o checkpoint antes de escolher a seed)."""
+    root = base_path if base_path else get_dir(__file__, 'logs')
+    obs  = '-'.join(obs_type) if isinstance(obs_type, ListConfig) else 'state'
+    return '/'.join((root, f'{agent_name}-{obs}', f'{env_name}/run_{run}'))
+
+
 # ---------------------------------------------------------------------------
 # Logger
 # ---------------------------------------------------------------------------
 
 class Logger:
-    def __init__(self, cfg, log_path, curve_path, action_space, use_tb=True):
+    def __init__(self, cfg, log_path, curve_path, action_space, use_tb=True, retomar=False):
         self._agent      = cfg['agent']['name'].replace('-', '_')
         self._obs        = cfg['obs_type']
         self._task       = cfg['env']['name'].lower()
@@ -682,8 +695,8 @@ class Logger:
         agent_extra   = AGENT_TRAIN_FORMAT.get(self._agent, [])
         train_format  = COMMON_TRAIN_FORMAT + agent_extra
 
-        self._train_mg = MetersGroup(self._log_path, 'train.log', formating=train_format)
-        self._eval_mg  = MetersGroup(self._log_path, 'eval.log',  formating=COMMON_EVAL_FORMAT)
+        self._train_mg = MetersGroup(self._log_path, 'train.log', formating=train_format, retomar=retomar)
+        self._eval_mg  = MetersGroup(self._log_path, 'eval.log',  formating=COMMON_EVAL_FORMAT, retomar=retomar)
 
         self.train_profiler  = ProfilerSession('train', log_path)
         self.eval_profiler   = ProfilerSession('eval',  log_path)

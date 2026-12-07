@@ -108,3 +108,15 @@
   - o mesmo com `env=FalsoGoto-v1 agent=cuprl` → saída 0 em 1 min 48 s (RTX 3050 do notebook); 3 episódios; perdas
     finitas (`critic_loss` 6e-4, `actor_loss` -0,54, `curl_loss` 4,85); o único `-inf` do `train.log` é a mesma linha
     do passo 0.
+
+## 2026-12-07 — T7: `logger.py` (seed_curves, MetersGroup/Logger, caminho_run)
+- `seed_curves(..., tem_checkpoint=None)` (R5): se a última seed está incompleta e `tem_checkpoint(seed)` é verdadeiro,
+  devolve a seed sem apagar as linhas dela; sem o parâmetro ou sem checkpoint, o comportamento é o de antes (docstring
+  nova explica).
+- `MetersGroup(..., retomar=False)` e `Logger(..., retomar=False)` (R7): com `retomar=True`, `train.log`/`eval.log`
+  continuam em vez de ser apagados (o `_dump_to_file` já abre com `'a'`).
+- `caminho_run(...)` (nova): o mesmo caminho do `make_log_dir`, sem criar pastas.
+- Verificação (script curto no scratchpad, CSV de exemplo com a marcação da seed 0 e a seed 1 incompleta):
+  seed incompleta com checkpoint → seed 1 e `md5sum` do CSV igual; sem checkpoint → seed 1 e linhas apagadas; chamada
+  antiga (sem `tem_checkpoint`) → igual a antes; `MetersGroup(retomar=True)` mantém o `train.log`, `MetersGroup()`
+  apaga; `caminho_run` não cria pastas e é igual ao `make_log_dir`. **T7 OK**, saída 0.

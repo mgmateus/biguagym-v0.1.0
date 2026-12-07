@@ -47,7 +47,7 @@ muda.
     eval_freq=300 num_eval_episodes=1 runs=1 agent.learning_starts=200 logs_path=… curves_path=…` → saída 0, curva
     com 3 episódios; o mesmo com `FalsoGoto-v1 agent=cuprl` → saída 0, perdas finitas.
 
-- [ ] T7 — `logger.py`: `seed_curves(tem_checkpoint=…)`, `Logger/MetersGroup(retomar=…)`, `caminho_run()` (R5, R7)
+- [x] T7 — `logger.py`: `seed_curves(tem_checkpoint=…)`, `Logger/MetersGroup(retomar=…)`, `caminho_run()` (R5, R7)
   - Verificação: script curto com CSV de exemplo: seed incompleta com `tem_checkpoint` verdadeiro → mesma seed e CSV
     inalterado (`md5sum`); sem checkpoint → linhas apagadas, como hoje. `MetersGroup(retomar=True)` mantém o arquivo;
     `retomar=False` apaga, como hoje.
