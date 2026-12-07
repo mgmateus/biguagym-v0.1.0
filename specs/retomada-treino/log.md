@@ -198,3 +198,46 @@
   grupo) e o `$!` não era o treino; o 1º run seguiu solto em paralelo com o caso (a) na mesma pasta. Refeito como
   script (`bash t11.sh`), onde o `setsid` não bifurca (como no `teste_retomada.sh`). Nenhum processo de teste sobrou.
 - Sem mudança de código nesta tarefa.
+
+## 2026-12-07 — T12: lançadores (R8)
+Alterações:
+- `treinos/cluster/fila_cluster.sh`:
+  - `RUNPY` configurável (padrão `run.py`; nos testes, `tools/run_falso.py`).
+  - O `.erro` guarda o código de saída.
+  - No início, remove o `.erro` de runs mortos por sinal (124/129/130/137/143) que já têm checkpoint, para que voltem à fila.
+  - `curva_externa_pronta` procura a marcação da seed anterior em **qualquer** linha da curva, não só na última (ver abaixo).
+- `treinos/cluster/lancar_goto_v1_5m.sh`:
+  - `ENV_ID` configurável.
+  - `preparar()` idempotente: não reescreve `runs.csv` nem a marcação da curva.
+  - Nunca move uma pasta que tenha checkpoint.
+  - Pasta sem `.ok` e sem fila viva → relança ("retomando"), e o `run.py` retoma do checkpoint.
+
+Teste parte 2 (`t12b.sh`, só a fila), código de saída em cada `.erro`:
+
+| Caso | Resultado |
+|---|---|
+| EnvA: 137, com checkpoint | voltou à fila e ganhou `.ok` |
+| EnvB: 1 | ficou bloqueado |
+| EnvC: 143, sem checkpoint | ficou bloqueado |
+
+Teste parte 1 (`t12.sh`):
+- **Montagem:** `FalsoGoto-v1` + cuprl, seeds 0 e 1, 3000 passos, `checkpoint_freq=1000`. Primeiro lançamento com
+  `AGUARDAR=1`. Depois do 1º checkpoint das duas seeds, `kill -9` nos grupos do lançador, das filas e dos runs. Em
+  seguida, o mesmo comando de novo.
+- **1ª tentativa, inválida:** sem `AGUARDAR=1` o lançador sai logo, e a "queda" veio antes de qualquer checkpoint. Um run
+  ainda sem pgid escapou do kill. Corrigido com `AGUARDAR=1` e `pkill -9` dos processos do teste.
+- **2ª tentativa, bug encontrado:**
+  - A seed 0 retomou e terminou. A fila da seed 1 ficou presa em "esperando curvas do notebook" das 12:31 às 17:26.
+  - Causa: o `curva_externa_pronta` olhava só a última linha da curva (`tail -1`). Na retomada, a última linha já é um
+    episódio da própria seed 1, depois da marcação da seed 0.
+  - Correção (aprovada pelo usuário): `awk` sobre todas as linhas (`NR > 1 && $5 == s && $6 + 1 >= n`).
+  - No cluster, toda seed ≥ 1 que caísse depois do 1º checkpoint teria travado assim.
+- **3ª tentativa, OK (17:46–17:54):**
+  - Queda com checkpoints s0 = s1 = `ckpt_0001000`; marcas depois da queda: `.rodando` nas duas; 0 processos de teste vivos.
+  - No 2º lançamento, "pasta existe sem .ok e sem fila viva: retomando" para as duas seeds; depois
+    `[retomada] seed 0: passo 1000` e `[retomada] seed 1: passo 1000`.
+  - As duas terminaram com `.ok`, e a curva chegou a 2999 nas duas.
+  - O `runs.csv` e a linha de marcação não mudaram (md5 igual).
+  - Nenhum processo de teste nem simulador sobrou.
+- **Cuidado anotado:** o `pkill -f "[f]ila_cluster.sh"` do roteiro de teste é largo. Antes de rodar, conferi que as únicas
+  filas vivas eram as do teste.

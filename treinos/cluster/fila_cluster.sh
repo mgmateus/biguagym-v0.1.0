@@ -16,7 +16,10 @@
 #   depois do s-1 ter .ok (ou se o s-1 não está no runs.csv, ou seja, foi feito em outra máquina).
 # - Antes de cada run, confere se o seed que o run.py vai escolher (logger.seed_curves) é o esperado.
 #   Se não for, marca erro e não roda (evita rodar dois seeds no mesmo processo).
-# - Retomada: rodar de novo pula o que tem .ok. Um run que terminou com erro tem .erro: apague-o para tentar de novo.
+# - Retomada: rodar de novo pula o que tem .ok. Um run que terminou com erro tem .erro (com o código de saída): apague-o
+#   para tentar de novo. Exceção (spec retomada-treino, R8): um run morto por sinal ou timeout (código 124, 129, 130,
+#   137 ou 143) que tem checkpoint tem o .erro apagado no início da fila e retoma do checkpoint; um .rodando que sobrou
+#   de uma fila interrompida também retoma (o run.py acha o checkpoint sozinho).
 #
 # Uso:   nohup setsid bash treinos/cluster/fila_cluster.sh > treinos/cluster/saida/fila.log 2>&1 &
 # Parar: kill -TERM -$(cat treinos/cluster/saida/fila.pgid)
@@ -32,6 +35,7 @@ MIN_VRAM_MB=${MIN_VRAM_MB:-4000}        # VRAM livre mínima para começar um ru
 MIN_RAM_MB=${MIN_RAM_MB:-0}             # RAM disponível (free, coluna available) mínima para começar um run; 0 = não confere.
                                         # HydroneGoto-v2: ~19 GB em 2 simuladores com sonar (piloto no lab, 2026-11-19)
 INTERVALO_INICIO=${INTERVALO_INICIO:-60}  # segundos mínimos entre inícios de runs
+RUNPY=${RUNPY:-$REPO/run.py}          # script do treino (os testes da retomada usam tools/run_falso.py)
 EXTRA=${EXTRA:-}                     # argumentos extras do run.py (ex.: EXTRA="eval_freq=250000" nos 250k)
 TIMEOUT=${TIMEOUT:-432000}          # 120 h por run (sonar: ~0,6 passos/s no notebook → ~48 h só de passos)
 NGPU=$(nvidia-smi -L | wc -l)
@@ -77,13 +81,14 @@ print(last_seed if last_frame + 1 < steps else last_seed + 1)
 EOF
 }
 
-# A curva tem o seed $3 completo como última linha? (frame + 1 >= STEPS, como em logger.seed_curves)
+# A curva tem o seed $3 completo? (alguma linha com frame + 1 >= STEPS, como em logger.seed_curves). Não só a última
+# linha: numa retomada a curva já tem episódios do seed seguinte depois da marcação (spec retomada-treino, T12).
 curva_externa_pronta() {  # $1=ambiente $2=agente $3=seed
     local obs=state
     case $1 in *-v1) obs=pixel ;; *-v2) obs=range ;; esac
     local c="$OUT/curves/${2//-/_}-$obs-${1//-/_}.csv"
     [ -f "$c" ] || return 1
-    tail -1 "$c" | awk -F, -v s="$3" -v n="$STEPS" '{ exit !($5 == s && $6 + 1 >= n) }'
+    awk -F, -v s="$3" -v n="$STEPS" 'NR > 1 && $5 == s && $6 + 1 >= n { achou = 1 } END { exit !achou }' "$c"
 }
 
 # Escolhe o próximo run livre (com o lock já tomado). Imprime "ambiente,agente,seed" ou nada.
@@ -169,7 +174,7 @@ EOF
             cd "$wd" && rm -f crash.log fault.log run.log
             PATH="$wd/bin:$PATH" CUDA_VISIBLE_DEVICES=$gpu \
             setsid --wait bash -c 'echo $$ > "$1"; shift; exec "$@"' _ "$d/pgid" \
-                timeout -k 60 "$TIMEOUT" "$PY" "$REPO/run.py" hydra/launcher=basic env="$env" agent="$agent" \
+                timeout -k 60 "$TIMEOUT" "$PY" "$RUNPY" hydra/launcher=basic env="$env" agent="$agent" \
                 num_train_steps="$STEPS" runs=$((s + 1)) \
                 curves_path="$OUT/curves" logs_path="$OUT/logs" $EXTRA \
                 > "$d/saida.log" 2>&1
@@ -185,13 +190,24 @@ EOF
         local fim; fim=$(date +%s)
         flock "$LOCK" bash -c "echo '$env,$agent,$s,w$w,$gpu,$(date -d @$ini +%F_%T),$(date -d @$fim +%F_%T),$(( (fim - ini) / 60 )),$rc,$sobra' >> '$OUT/estado.csv'"
         echo "$(date +%T) w$w: fim $tag exit=$rc processos_restantes=$sobra"
-        if [ $rc -eq 0 ]; then touch "$d/.ok"; else touch "$d/.erro"; fi
+        if [ $rc -eq 0 ]; then touch "$d/.ok"; else echo "$rc" > "$d/.erro"; fi
         rm -f "$d/.rodando"
     done
     echo "$(date +%T) w$w: sem mais runs"
 }
 
-rm -f "$OUT"/runs/*/.rodando          # sobras de uma fila interrompida: esses runs recomeçam do zero
+rm -f "$OUT"/runs/*/.rodando          # sobras de uma fila interrompida: retomam do checkpoint, se houver
+# Runs mortos por sinal/timeout com checkpoint voltam para a fila (spec retomada-treino, R8). Um .erro vazio (de antes
+# desta mudança) ou com outro código (ex.: 1, erro de Python) continua bloqueando, para alguém olhar.
+tail -n +2 "$RUNS" | while IFS=, read -r env agent s; do
+    d=$OUT/runs/${env}_s$s; [ -f "$d/.erro" ] || continue
+    case $env in *-v1) obs=pixel ;; *-v2) obs=range ;; *) obs=state ;; esac
+    rc=$(head -c 8 "$d/.erro" | tr -dc 0-9)
+    case "$rc" in 124|129|130|137|143) ;; *) continue ;; esac
+    if [ -e "$OUT/logs/$agent-$obs/$env/run_$s/checkpoint" ]; then
+        rm -f "$d/.erro"; echo "$(date +%T) fila: ${env}_s$s morto (saída $rc) com checkpoint: volta para a fila e retoma"
+    fi
+done
 echo "$(date +%T) fila: $(($(wc -l < "$RUNS") - 1)) runs em $RUNS, WORKERS=$WORKERS, GPUS=$GPUS, timeout=${TIMEOUT}s"
 for ((w = 0; w < WORKERS; w++)); do
     worker $w &

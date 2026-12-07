@@ -76,7 +76,7 @@ muda.
   - Verificação: retomar com `agent.buffer_size` diferente e com um `.npy` truncado → erro claro, saída ≠ 0,
     `ls -lR` do run igual antes e depois; com `resume=false` → começa do 0 e o antigo vira `checkpoint_descartado_*`.
 
-- [ ] T12 — Lançadores (R8)
+- [x] T12 — Lançadores (R8)
   - `fila_cluster.sh`: `.erro` com o código, limpeza de `.erro` por sinal ou timeout com checkpoint, `RUNPY`.
     `lancar_goto_v1_5m.sh`: relança seed sem `.ok` e sem fila viva, `preparar()` idempotente, sem `.falhaN` com
     checkpoint, `ENV_ID`.
