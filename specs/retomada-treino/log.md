@@ -183,3 +183,18 @@
 
 - Correção só de texto no cabeçalho do roteiro (com `PAUSA` imprimia "no passo 200030").
 - Simuladores: 0 antes e depois em todos (ambiente falso).
+
+## 2026-12-07 — T11: testes de recusa (R6)
+- Roteiro no scratchpad (`t11.sh`): td3 + `FalsoGoto-v0`, 3000 passos, `checkpoint_freq=1000`; `kill -9` no grupo logo
+  depois do checkpoint do passo 2000; depois, com `find -printf '%p %s %T@'` antes e depois de cada tentativa:
+
+| Caso | Saída | Mensagem | Arquivos |
+|---|---|---|---|
+| (a) `agent.buffer_size=5000` (checkpoint com 1 000 000) | 3 | `[retomada] ERRO, retomada recusada (nada foi apagado): checkpoint incompatível com o run pedido: buffer_size: checkpoint 1000000, run 5000 (use resume=false para começar do zero)` | iguais (nome, tamanho, data) |
+| (b) `buffer/observations.npy` truncado em 1000 bytes | 3 | `… ckpt_0002000: buffer/observations.npy com 95128 bytes, esperado 96128 (truncado?)` | iguais |
+| (c) `resume=false` | 0 | `resume=false: checkpoint movido para …/checkpoint_descartado_20261207_121956`; `seed 0 começa do zero`; novos checkpoints 1000 e 2000 | o antigo (`checkpoint`, `ckpt_0002000`) dentro de `checkpoint_descartado_*`; curva com 16 linhas, frames crescentes até 2999 |
+
+- 1ª tentativa inválida: rodei os comandos direto no shell da ferramenta, onde o `setsid` bifurca (o shell é líder do
+  grupo) e o `$!` não era o treino; o 1º run seguiu solto em paralelo com o caso (a) na mesma pasta. Refeito como
+  script (`bash t11.sh`), onde o `setsid` não bifurca (como no `teste_retomada.sh`). Nenhum processo de teste sobrou.
+- Sem mudança de código nesta tarefa.

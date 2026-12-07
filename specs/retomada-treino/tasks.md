@@ -72,7 +72,7 @@ muda.
     - cuprl: `log_alpha` logo depois da retomada igual ao do checkpoint;
     - R2: `BIGUAGYM_CKPT_PAUSA=30` e `kill -9` durante a pausa do passo 2000 → retoma do 1000 e limpa o `.tmp`.
 
-- [ ] T11 — Testes de recusa (R6)
+- [x] T11 — Testes de recusa (R6)
   - Verificação: retomar com `agent.buffer_size` diferente e com um `.npy` truncado → erro claro, saída ≠ 0,
     `ls -lR` do run igual antes e depois; com `resume=false` → começa do 0 e o antigo vira `checkpoint_descartado_*`.
 
