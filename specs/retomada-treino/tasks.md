@@ -26,7 +26,7 @@ muda.
     `estado_aleatorio`/`restaurar_aleatorio` (random, numpy, torch CPU e CUDA, `action_space`, `env.unwrapped.rng`).
   - Verificação: `python -c "import checkpoint"` → sem erro (o teste de verdade é a T4).
 
-- [ ] T4 — `tools/teste_checkpoint.py`: teste de equivalência (R1, R4, R10)
+- [x] T4 — `tools/teste_checkpoint.py`: teste de equivalência (R1, R4, R10)
   - Monta o runner pelo `make_runner` com espaços falsos (formas do `-v0` e do `-v1`), enche o buffer, faz
     atualizações, salva, carrega num runner novo e compara. Depois, faz uma atualização nos dois com os mesmos sorteios.
   - Verificação: `python tools/teste_checkpoint.py --agente td3|sac|ddpg|cuprl` (CPU) → `OK` em todos:
