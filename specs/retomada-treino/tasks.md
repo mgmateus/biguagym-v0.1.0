@@ -20,7 +20,7 @@ muda.
   - Verificação: `python run.py --cfg job hydra/launcher=basic | grep -E "checkpoint_freq|resume"` →
     `checkpoint_freq: 250000` e `resume: true`.
 
-- [ ] T3 — `checkpoint.py`: estado do agente, do buffer e dos geradores aleatórios (R1, R10)
+- [x] T3 — `checkpoint.py`: estado do agente, do buffer e dos geradores aleatórios (R1, R10)
   - `estado_agente`/`carregar_agente` (introspecção de `vars(agente)`: `nn.Module`, `Optimizer`, tensores; carga no
     mesmo lugar), `salvar_buffer`/`carregar_buffer` (um `.npy` por array, trecho `[:n]`, `buffer.json`, `mmap`),
     `estado_aleatorio`/`restaurar_aleatorio` (random, numpy, torch CPU e CUDA, `action_space`, `env.unwrapped.rng`).
