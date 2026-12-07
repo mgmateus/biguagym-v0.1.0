@@ -64,7 +64,7 @@ muda.
   - Verificação: run da T8 interrompido com `kill -9` no passo ~2300 e repetido → `[retomada] seed 0: passo 2000` no
     `saida.log`, termina em 3000 com saída 0.
 
-- [ ] T10 — `tools/teste_retomada.sh` e testes de queda com o ambiente falso (R2, R3, R4, R5, R7, R10)
+- [x] T10 — `tools/teste_retomada.sh` e testes de queda com o ambiente falso (R2, R3, R4, R5, R7, R10)
   - Roteiro: run → `kill -9` no grupo num passo escolhido → mesmo comando → conferências automáticas.
   - Verificação, td3 e cuprl:
     - curva: `episode` sem repetição, `frame` crescente, nenhum salto maior que um episódio além do perdido;

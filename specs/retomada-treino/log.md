@@ -164,3 +164,22 @@
     **descarta 2 linhas** da curva (frames 2200 e 2400 da execução morta); todas as conferências OK.
   - O `eval.log` fica com a avaliação do 2500 duas vezes (passo 2600 da execução morta e da retomada): esperado pelo
     R7 (os logs são continuados, não cortados); a curva, que vai para o artigo, não repete episódio.
+
+## 2026-12-07 — T10: `tools/teste_retomada.sh` e testes de queda (R2, R3, R4, R5, R7, R10)
+- `tools/teste_retomada.sh` (novo): roda o treino com `setsid` (grupo próprio), faz `kill -9` no grupo quando o
+  `train.log` passa de `MATAR_EM` ou, com `PAUSA=<s>`, durante a pausa da gravação do checkpoint `PASSO_PAUSA`; roda o
+  mesmo comando de novo e confere (Python): linha `[retomada]` com o passo esperado, saída 0, curva (episode único,
+  frame crescente, salto <= `SALTO_MAX`, chega ao fim), `train.log`/`eval.log` com linhas de antes e de depois, sem
+  sobras, um só `ckpt_*`; no cuprl, o alpha logo depois da retomada mais perto do checkpoint que do `init_temperature`
+  (0,1). Conta os simuladores antes e depois (para o teste real). Recusa `STEPS > 5000` (regra 2).
+- Resultados (notebook, ambiente falso, 3000 passos, `checkpoint_freq=1000`):
+
+| Caso | Queda | Retomou de | Curva | Resultado |
+|---|---|---|---|---|
+| td3 (T9) | passo 2400 | 2000 | 16 ep., 0 linhas cortadas | OK |
+| td3, `EVAL=500` (T9) | passo 2800 | 2000 | 16 ep., 2 linhas cortadas | OK |
+| td3, `PAUSA=30` (R2) | durante a gravação do passo 2000: `ckpt_0002000.tmp` incompleto, link → `ckpt_0001000` | 1000 (`sobra apagada: ckpt_0002000.tmp`) | 16 ep., 5 linhas cortadas; novo checkpoint 2000 gravado | OK |
+| cuprl + `FalsoGoto-v1` (GPU RTX 3050) | passo 2400 | 2000 | 16 ep. | OK; alpha: checkpoint 0,09283, 1º depois 0,09238 (init 0,1) |
+
+- Correção só de texto no cabeçalho do roteiro (com `PAUSA` imprimia "no passo 200030").
+- Simuladores: 0 antes e depois em todos (ambiente falso).
