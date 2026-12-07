@@ -60,7 +60,7 @@ passos (regra 2). Depois de cada tarefa que abre o simulador: conferir órfãos 
   - Verificação: `git -C .claude/worktrees/goto log --oneline -3` mostra o merge; `grep -n "__on_exit__"
     biguagym/biguagym/core/base_env.py` (ou o caminho do submódulo na worktree `goto`) → presente; `git status` limpo.
 
-- [ ] T8 — ⏱ Teste do `-v1` + cuprl no cluster2 (R7) — **depende do Slurm voltar**
+- [x] T8 — ⏱ Teste do `-v1` + cuprl no cluster2 (R7) — **depende do Slurm voltar**
   - `git pull` no login e no cluster2 (via `srun`); job curto com `HydroneGotoPilares-v1`, `agent=cuprl`,
     `num_train_steps=3000 eval_freq=1000 agent.learning_starts=500` + monitor.
   - Verificação: processos ≤ 2 em todas as amostras; observação com a mesma forma; recompensa e perdas finitas

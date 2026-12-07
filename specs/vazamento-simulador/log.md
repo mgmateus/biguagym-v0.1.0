@@ -152,3 +152,24 @@
   `spec/rotacao-hydrone` = `363e19a`.
 - `tools/teste_vazamento.sbatch` ganhou `TESTE=v1` (comando da T8).
 - **Passou (R7, parte de código).**
+
+## 2026-12-06 — T8: `-v1` + cuprl no cluster2 com a correção (commit `01919ff`; job 2749)
+
+- `TESTE=v1 COMMIT=01919ff` (`run.py hydra/launcher=basic env=HydroneGotoPilares-v1 agent=cuprl num_train_steps=3000
+  eval_freq=1000 num_eval_episodes=1 agent.learning_starts=500 runs=1`) → 24 min 58 s, `run.py: saída 0`.
+- Avaliações nos passos 1037, 2109 e 2999 (`mean_ep_reward` −1,021 / −1,039 / −1,037). `train.log` com
+  `critic_loss` ~0,035–0,065, `actor_loss` ~−1,5 a −1,8, `curl_loss` ~4,5–4,8, `alpha` ~0,089; **0 linhas com nan/inf**.
+- Monitor: máx. **2** processos; 0 no fim. Observação com a mesma forma (o CUPRL montou e treinou sem erro, como no
+  piloto de novembro).
+- **Passou (R7).**
+
+## 2026-12-06/07 — Relançamento com a correção (fora das tarefas, registrado aqui e no log do Goto)
+
+- Pedido do usuário (2026-12-06): "rode e monitore". `spec/rotacao-hydrone` (`01919ff`) com `git pull` no login, no
+  cluster1 e no cluster2.
+- cluster1: `STEPS=1000000 GPUS=1 BASE=/var/tmp/teteu_bigua/goto_v1_1m sbatch -p v100 -w cluster1 -J goto_v1_1m
+  treinos/cluster/goto_v1_5m.sbatch "0 1 2"` → job **2751** (início 2026-12-06 21:40).
+- cluster2: o mesmo com `BASE=~/biguagym-v0.1.0/treinos/cluster/goto_v1_1m` e seeds `"3 4"` → job **2754** (início
+  2026-12-07 00:59).
+- 2026-12-07 01:00: cluster1 com 3 processos Holodeck (só os de treino), GPU 0 (Unreal) 6,8 GB, GPU 1 (PyTorch) 97% /
+  3,9 GB, 34 GB de RAM livres; passos 19 826 / 19 497 / 19 355 em 3 h 20 min → **~1,65 passos/s por seed** (1M ≈ 7 dias).
