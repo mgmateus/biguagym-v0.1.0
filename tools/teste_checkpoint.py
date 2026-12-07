@@ -112,11 +112,16 @@ def main() -> int:
     ap.add_argument('--agente', required=True, choices=['td3', 'sac', 'ddpg', 'cuprl'])
     ap.add_argument('--n', type=int, default=300, help='transições no buffer (= buffer_size: enche e dá a volta)')
     ap.add_argument('--atualizacoes', type=int, default=3)
+    ap.add_argument('--disco', action='store_true',
+                    help='testa a gravação atômica e as funções de disco (salvar/localizar/ler_meta/conferir/carregar/'
+                         'cortar_curva/descartar) em vez do teste de equivalência direto')
     ap.add_argument('--controle', action='store_true',
                     help='controle negativo: apaga o estado dos otimizadores depois da carga (o teste TEM que falhar)')
     a = ap.parse_args()
     pixel = a.agente == 'cuprl'
     cfg = compor_cfg(a.agente, a.n)
+    if a.disco:
+        return teste_disco(cfg, pixel, a)
     falhas = []
 
     def confere(nome, difs):
@@ -177,6 +182,107 @@ def main() -> int:
 
     shutil.rmtree(pasta, ignore_errors=True)
     print(f'{a.agente}: {"OK" if not falhas else "FALHOU (" + str(len(falhas)) + " diferenças)"}', flush=True)
+    return 0 if not falhas else 1
+
+
+def teste_disco(cfg, pixel: bool, a) -> int:
+    """T5: gravação atômica, sobras, link ausente, arquivo truncado, run incompatível, corte da curva e descarte."""
+    import glob
+    import pandas as pd
+    from omegaconf import OmegaConf
+    falhas = []
+
+    def confere(nome, ok, extra=''):
+        print(f'[{"ok" if ok else "ERRO"}] {nome}{" — " + extra if extra else ""}', flush=True)
+        if not ok:
+            falhas.append(nome)
+
+    OmegaConf.set_struct(cfg, False)
+    cfg.env = {'name': 'FalsoGoto-v1' if pixel else 'FalsoGoto-v0'}   # o run.py expande env assim (_resolve_env)
+    cfg.seed = 0
+    base = tempfile.mkdtemp(prefix='teste_ckpt_disco_')
+    run = os.path.join(base, 'run_0')
+    os.makedirs(run)
+    env_a, ra = montar(cfg, pixel, seed=1)
+    encher(env_a, ra, a.n // 2)            # buffer pela metade: grava só [:pos]
+    ra.update(LoggerMudo(), 1000)
+    cont = {'passo': 1000, 'episodio': 7, 'max_episode_reward': -0.5, 'max_average': -0.9}
+    checkpoint.salvar(run, 1000, ra, env_a, cont, cfg)
+    encher(env_a, ra, a.n // 4)
+    cont = dict(cont, passo=2000, episodio=9)
+    final = checkpoint.salvar(run, 2000, ra, env_a, cont, cfg)
+    ckpts = sorted(os.path.basename(p) for p in glob.glob(os.path.join(run, 'ckpt_*')))
+    confere('duas gravações → só ckpt_0002000, link nele, nenhum .tmp',
+            ckpts == ['ckpt_0002000'] and os.path.realpath(os.path.join(run, 'checkpoint')) == os.path.realpath(final),
+            str(ckpts))
+    with open(os.path.join(run, 'checkpoint.log')) as f:
+        log = f.read().splitlines()
+    confere('checkpoint.log com tamanho e tempo das 2 gravações', len(log) == 2 and ' GB em ' in log[-1], log[-1])
+    ck = checkpoint.localizar(run)
+    meta = checkpoint.ler_meta(ck)
+    confere('localizar + ler_meta', ck == os.path.realpath(final) and meta['passo'] == 2000,
+            f'{len(meta["arquivos"])} arquivos, {sum(meta["arquivos"].values()) / 1e6:.1f} MB')
+    confere('conferir com o mesmo run → sem erro nem aviso', checkpoint.conferir(meta, cfg, env_a) == [])
+
+    env_b, rb = montar(cfg, pixel, seed=2)
+    cont_b = checkpoint.carregar(ck, rb, env_b)
+    confere('carregar: contadores', cont_b == cont, str(cont_b))
+    confere('carregar: agente igual', not igual(checkpoint.estado_agente(ra.agent), checkpoint.estado_agente(rb.agent)))
+    confere('carregar: buffer igual (pos/full e arrays)',
+            (ra.buffer.pos, ra.buffer.full) == (rb.buffer.pos, rb.buffer.full) and not igual(
+                {k: v[:ra.buffer.pos] for k, v in checkpoint._arrays_buffer(ra.buffer).items()},
+                {k: v[:rb.buffer.pos] for k, v in checkpoint._arrays_buffer(rb.buffer).items()}))
+
+    # sobras de uma gravação interrompida e link novo pela metade → limpas; o checkpoint continua o mesmo
+    os.makedirs(os.path.join(run, 'ckpt_0003000.tmp', 'buffer'))
+    os.symlink('ckpt_0003000.tmp', os.path.join(run, 'checkpoint.novo'))
+    ck2 = checkpoint.localizar(run)
+    confere('sobras (.tmp, checkpoint.novo) apagadas pelo localizar', ck2 == ck and not glob.glob(os.path.join(run, '*.tmp'))
+            and not os.path.lexists(os.path.join(run, 'checkpoint.novo')))
+    # queda entre o rename e o link (1º checkpoint): sem link, usa o ckpt_* completo mais recente
+    os.remove(os.path.join(run, 'checkpoint'))
+    confere('sem link → ckpt_* completo mais recente', checkpoint.localizar(run, limpar=False) == ck)
+    os.symlink(os.path.basename(ck), os.path.join(run, 'checkpoint'))
+
+    # run incompatível (R6)
+    cfg_b = OmegaConf.create(OmegaConf.to_container(cfg))
+    cfg_b.agent.buffer_size = a.n * 2
+    try:
+        checkpoint.conferir(meta, cfg_b, env_a)
+        confere('buffer_size diferente → CheckpointInvalido', False)
+    except checkpoint.CheckpointInvalido as e:
+        confere('buffer_size diferente → CheckpointInvalido', 'buffer_size' in str(e), str(e)[:120])
+    cfg_c = OmegaConf.create(OmegaConf.to_container(cfg))
+    cfg_c.num_train_steps = 5_000_000
+    confere('num_train_steps diferente → só aviso', len(checkpoint.conferir(meta, cfg_c, env_a)) == 1)
+
+    # arquivo truncado (R6): numa cópia, para não estragar o original
+    copia = os.path.join(base, 'copia')
+    shutil.copytree(ck, copia)
+    p = os.path.join(copia, 'buffer', 'observations.npy')
+    os.truncate(p, os.path.getsize(p) - 1000)
+    try:
+        checkpoint.ler_meta(copia)
+        confere('observations.npy truncado → CheckpointInvalido', False)
+    except checkpoint.CheckpointInvalido as e:
+        confere('observations.npy truncado → CheckpointInvalido', 'observations.npy' in str(e), str(e)[-90:])
+
+    # corte da curva (R3): seed 1 com frames antes e depois do checkpoint; marcação da seed 0 intacta
+    csv = os.path.join(base, 'curva.csv')
+    pd.DataFrame({'episode': [-1, 0, 1, 2, 3], 'agent': 'td3', 'observation_type': 'state', 'task': 'x',
+                  'seed': [0, 1, 1, 1, 1], 'frame': [999, 500, 1500, 2000, 2600], 'episode_reward': 0.0,
+                  'duration': 0.0}).to_csv(csv, index=False)
+    n = checkpoint.cortar_curva(csv, 1, 2000)
+    df = pd.read_csv(csv)
+    confere('cortar_curva tira só seed 1 com frame > 2000', n == 1 and list(df['frame']) == [999, 500, 1500, 2000])
+
+    # resume=false: move para checkpoint_descartado_*, não apaga
+    dest = checkpoint.descartar(run)
+    confere('descartar move ckpt e link', dest is not None and checkpoint.localizar(run) is None
+            and os.path.isfile(os.path.join(dest, os.path.basename(ck), 'meta.json')), str(dest))
+
+    shutil.rmtree(base, ignore_errors=True)
+    print(f'{cfg.agent.name} disco: {"OK" if not falhas else "FALHOU: " + str(falhas)}', flush=True)
     return 0 if not falhas else 1
 
 

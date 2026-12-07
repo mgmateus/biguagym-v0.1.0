@@ -5,9 +5,14 @@ buffer de replay (arrays preenchidos + ``pos``/``full``/``frame``), os geradores
 ``Workspace``. O estado é lido por introspecção dos objetos, sem mexer nos agentes (``src/agents``) nem nos buffers
 (``replay_buffer.py``): vale para CUPRL, TD3, SAC e DDPG (R10).
 """
+import datetime
+import glob
 import json
 import os
 import random
+import shutil
+import subprocess
+import time
 
 import numpy as np
 import torch
@@ -147,6 +152,223 @@ def restaurar_aleatorio(env, est: dict) -> None:
     rng = getattr(env.unwrapped, 'rng', None)
     if est['env_rng'] is not None and isinstance(rng, np.random.Generator):
         rng.bit_generator.state = est['env_rng']
+
+
+# ---------------------------------------------------------------------------
+# Gravação atômica (R2), localização, conferência (R6) e curva (R3)
+# ---------------------------------------------------------------------------
+
+VERSAO = 1
+LINK = 'checkpoint'
+
+
+def _fsync_arquivo(p: str) -> None:
+    fd = os.open(p, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def _fsync_pasta(p: str) -> None:
+    fd = os.open(p, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def _git() -> str:
+    try:
+        raiz = os.path.dirname(os.path.abspath(__file__))
+        return subprocess.run(['git', '-C', raiz, 'rev-parse', '--short', 'HEAD'], capture_output=True, text=True,
+                              timeout=10).stdout.strip()
+    except Exception:
+        return ''
+
+
+def descrever_espacos(env) -> dict:
+    """Formas e dtypes dos espaços de observação e de ação (para conferir na retomada)."""
+    def d(sp):
+        if hasattr(sp, 'spaces') and isinstance(sp.spaces, dict):
+            return {k: d(v) for k, v in sp.spaces.items()}
+        return {'forma': list(sp.shape), 'dtype': str(sp.dtype)}
+    return {'observacao': d(env.observation_space), 'acao': d(env.action_space)}
+
+
+def salvar(run_dir: str, passo: int, runner, env, contadores: dict, cfg) -> str:
+    """Grava o checkpoint do passo ``passo`` em ``run_dir`` e devolve a pasta final.
+
+    ``ckpt_<passo>.tmp/`` → fsync de cada arquivo → ``meta.json`` (por último, com os tamanhos) → ``rename`` para
+    ``ckpt_<passo>/`` → link ``checkpoint`` trocado com ``os.replace`` (atômico) → apaga os ``ckpt_*`` antigos. Se o
+    processo ou o nó morrer em qualquer ponto, o link aponta para um checkpoint completo (o antigo ou o novo).
+    """
+    from omegaconf import OmegaConf
+    t0 = time.time()
+    final = os.path.join(run_dir, f'ckpt_{passo:07d}')
+    tmp = final + '.tmp'
+    shutil.rmtree(tmp, ignore_errors=True)
+    os.makedirs(tmp)
+    arquivos = []
+    p = os.path.join(tmp, 'agente.pt'); torch.save(estado_agente(runner.agent), p); arquivos.append(p)
+    arquivos += salvar_buffer(runner.buffer, os.path.join(tmp, 'buffer'))
+    p = os.path.join(tmp, 'aleatorio.pt'); torch.save(estado_aleatorio(env), p); arquivos.append(p)
+    p = os.path.join(tmp, 'workspace.json')
+    with open(p, 'w') as f:
+        json.dump({k: _escalar(v) for k, v in contadores.items()}, f, indent=1)
+    arquivos.append(p)
+    p = os.path.join(tmp, 'config.yaml')
+    with open(p, 'w') as f:
+        f.write(OmegaConf.to_yaml(cfg, resolve=True))
+    arquivos.append(p)
+    for p in arquivos:
+        _fsync_arquivo(p)
+    _fsync_pasta(os.path.join(tmp, 'buffer'))
+    pausa = float(os.environ.get('BIGUAGYM_CKPT_PAUSA', 0) or 0)
+    if pausa:   # só para o teste do R2 (kill -9 no meio da gravação)
+        print(f'[checkpoint] BIGUAGYM_CKPT_PAUSA: dormindo {pausa:.0f} s antes de concluir {tmp}', flush=True)
+        time.sleep(pausa)
+    meta = {
+        'versao': VERSAO, 'passo': int(passo), 'data': datetime.datetime.now().isoformat(timespec='seconds'),
+        'git': _git(), 'env': cfg.env.name, 'agente': cfg.agent.name, 'seed': int(cfg.seed),
+        'buffer_size': int(runner.buffer.buffer_size), 'espacos': descrever_espacos(env),
+        'num_train_steps': int(cfg.num_train_steps), 'eval_freq': int(cfg.eval_freq),
+        'arquivos': {os.path.relpath(p, tmp): os.path.getsize(p) for p in arquivos},
+    }
+    p = os.path.join(tmp, 'meta.json')
+    with open(p, 'w') as f:
+        json.dump(meta, f, indent=1)
+    _fsync_arquivo(p)
+    _fsync_pasta(tmp)
+    shutil.rmtree(final, ignore_errors=True)   # só existe se um checkpoint do mesmo passo foi gravado antes
+    os.rename(tmp, final)
+    _fsync_pasta(run_dir)
+    novo = os.path.join(run_dir, LINK + '.novo')
+    if os.path.lexists(novo):
+        os.remove(novo)
+    os.symlink(os.path.basename(final), novo)
+    os.replace(novo, os.path.join(run_dir, LINK))
+    _fsync_pasta(run_dir)
+    for velho in glob.glob(os.path.join(run_dir, 'ckpt_*')):
+        if os.path.abspath(velho) != os.path.abspath(final):
+            shutil.rmtree(velho, ignore_errors=True)
+    gb = sum(meta['arquivos'].values()) / 1e9
+    _anotar(run_dir, f'gravado passo {passo}: {gb:.3f} GB em {time.time() - t0:.1f} s -> {final}')
+    return final
+
+
+def _anotar(run_dir: str, msg: str) -> None:
+    linha = f'{datetime.datetime.now().isoformat(timespec="seconds")} {msg}'
+    print(f'[checkpoint] {msg}', flush=True)
+    with open(os.path.join(run_dir, 'checkpoint.log'), 'a') as f:
+        f.write(linha + '\n')
+
+
+def ler_meta(ck: str) -> dict:
+    """Lê o ``meta.json`` e confere que cada arquivo listado existe com o tamanho anotado (R6)."""
+    try:
+        with open(os.path.join(ck, 'meta.json')) as f:
+            meta = json.load(f)
+    except Exception as e:
+        raise CheckpointInvalido(f'{ck}: meta.json ausente ou ilegível ({e})') from e
+    for rel, tam in meta.get('arquivos', {}).items():
+        p = os.path.join(ck, rel)
+        if not os.path.isfile(p):
+            raise CheckpointInvalido(f'{ck}: falta {rel}')
+        if os.path.getsize(p) != tam:
+            raise CheckpointInvalido(f'{ck}: {rel} com {os.path.getsize(p)} bytes, esperado {tam} (truncado?)')
+    return meta
+
+
+def localizar(run_dir: str, limpar: bool = True):
+    """Pasta do checkpoint válido do run (ou ``None``). Usa o link ``checkpoint``; sem link (queda entre o ``rename``
+    e o link, no 1º checkpoint), o ``ckpt_*`` completo mais recente. Com ``limpar``, apaga as sobras (``*.tmp``,
+    ``checkpoint.novo`` e ``ckpt_*`` que não são o escolhido)."""
+    if not os.path.isdir(run_dir):
+        return None
+    escolhido = None
+    link = os.path.join(run_dir, LINK)
+    if os.path.islink(link) and os.path.isdir(link):
+        escolhido = os.path.realpath(link)
+    else:
+        for c in sorted(glob.glob(os.path.join(run_dir, 'ckpt_*')), reverse=True):
+            if not c.endswith('.tmp') and os.path.isfile(os.path.join(c, 'meta.json')):
+                escolhido = os.path.realpath(c)
+                break
+    if limpar:
+        sobras = glob.glob(os.path.join(run_dir, 'ckpt_*.tmp')) + [
+            c for c in glob.glob(os.path.join(run_dir, 'ckpt_*'))
+            if not c.endswith('.tmp') and escolhido and os.path.realpath(c) != escolhido]
+        for c in sobras:
+            shutil.rmtree(c, ignore_errors=True)
+            _anotar(run_dir, f'sobra apagada: {os.path.basename(c)}')
+        novo = os.path.join(run_dir, LINK + '.novo')
+        if os.path.lexists(novo):
+            os.remove(novo)
+    return escolhido
+
+
+def conferir(meta: dict, cfg, env) -> list:
+    """Recusa (``CheckpointInvalido``) um checkpoint de outro run: ambiente, agente, seed, ``buffer_size`` ou espaços
+    diferentes (R6). Devolve avisos para diferenças toleradas (``num_train_steps``, ``eval_freq``)."""
+    pedido = {'env': cfg.env.name, 'agente': cfg.agent.name, 'seed': int(cfg.seed),
+              'buffer_size': int(cfg.agent.buffer_size), 'espacos': descrever_espacos(env)}
+    difs = [f'{k}: checkpoint {meta.get(k)!r}, run {v!r}' for k, v in pedido.items() if meta.get(k) != v]
+    if meta.get('versao') != VERSAO:
+        difs.append(f'versão do formato {meta.get("versao")} (esperado {VERSAO})')
+    if difs:
+        raise CheckpointInvalido('checkpoint incompatível com o run pedido: ' + '; '.join(difs)
+                                 + ' (use resume=false para começar do zero)')
+    return [f'{k}: checkpoint {meta.get(k)}, run {cfg[k]}' for k in ('num_train_steps', 'eval_freq')
+            if meta.get(k) != int(cfg[k])]
+
+
+def carregar(ck: str, runner, env) -> dict:
+    """Carrega agente, buffer e geradores no runner/ambiente; devolve os contadores do ``Workspace``."""
+    try:
+        carregar_agente(runner.agent, torch.load(os.path.join(ck, 'agente.pt'), map_location='cpu',
+                                                 weights_only=False))
+        carregar_buffer(runner.buffer, os.path.join(ck, 'buffer'))
+        restaurar_aleatorio(env, torch.load(os.path.join(ck, 'aleatorio.pt'), weights_only=False))
+        with open(os.path.join(ck, 'workspace.json')) as f:
+            return json.load(f)
+    except CheckpointInvalido:
+        raise
+    except Exception as e:
+        raise CheckpointInvalido(f'{ck}: falha ao carregar ({type(e).__name__}: {e})') from e
+
+
+def cortar_curva(csv: str, seed: int, passo: int) -> int:
+    """Tira do CSV de curva as linhas da ``seed`` com ``frame > passo`` (gravadas depois do checkpoint, antes da
+    queda), para cada episódio aparecer uma vez (R3). Reescreve com arquivo temporário + ``os.replace``. Devolve o nº
+    de linhas tiradas."""
+    import pandas as pd
+    if not os.path.isfile(csv):
+        return 0
+    df = pd.read_csv(csv)
+    fora = (df['seed'] == seed) & (df['frame'] > passo)
+    n = int(fora.sum())
+    if n:
+        tmp = csv + '.tmp'
+        df[~fora].to_csv(tmp, index=False)
+        _fsync_arquivo(tmp)
+        os.replace(tmp, csv)
+    return n
+
+
+def descartar(run_dir: str):
+    """``resume=false``: move o checkpoint do run para ``checkpoint_descartado_<data>/`` (não apaga). Devolve o
+    destino ou ``None``."""
+    itens = [p for p in glob.glob(os.path.join(run_dir, 'ckpt_*')) + [os.path.join(run_dir, LINK)]
+             if os.path.lexists(p)]
+    if not itens:
+        return None
+    dest = os.path.join(run_dir, f'checkpoint_descartado_{datetime.datetime.now():%Y%m%d_%H%M%S}')
+    os.makedirs(dest)
+    for p in itens:
+        os.rename(p, os.path.join(dest, os.path.basename(p)))
+    _anotar(run_dir, f'resume=false: checkpoint movido para {dest}')
+    return dest
 
 
 # ---------------------------------------------------------------------------

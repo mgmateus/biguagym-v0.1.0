@@ -64,3 +64,31 @@
   estado que influencia o treino.
 - A 1ª rodada gravou as pastas temporárias em `/tmp` (apagadas); as seguintes usaram o scratchpad (`TMPDIR`).
 - Arquivos: `tools/teste_checkpoint.py` (novo).
+
+## 2026-12-07 — T5: gravação atômica, `localizar`, `ler_meta`, `conferir`, `carregar`, `cortar_curva`, `descartar`
+- `checkpoint.py`, segunda parte (R2, R3, R6, R9):
+  - `salvar(run_dir, passo, runner, env, contadores, cfg)`: `ckpt_<passo>.tmp/` (agente.pt, buffer/, aleatorio.pt,
+    workspace.json, config.yaml) → fsync de cada arquivo → `BIGUAGYM_CKPT_PAUSA` (só teste) → `meta.json` por último,
+    com versão, passo, git, env, agente, seed, `buffer_size`, espaços e o tamanho de cada arquivo → `rename` →
+    link `checkpoint` via `os.replace` → apaga os `ckpt_*` antigos → linha no `checkpoint.log` e no stdout
+    (`[checkpoint] gravado passo N: X GB em Y s`, R9).
+  - `localizar(run_dir)`: link → pasta; sem link, o `ckpt_*` completo mais recente; apaga `*.tmp`, `checkpoint.novo`
+    e `ckpt_*` não escolhidos.
+  - `ler_meta(ck)`: `meta.json` legível e tamanhos conferidos → senão `CheckpointInvalido` com o arquivo.
+  - `conferir(meta, cfg, env)`: recusa env/agente/seed/`buffer_size`/espaços/versão diferentes; só avisa
+    `num_train_steps`/`eval_freq` diferentes.
+  - `carregar(ck, runner, env)`: agente (`map_location='cpu'`, `weights_only=False`), buffer, geradores; devolve os
+    contadores; qualquer exceção vira `CheckpointInvalido`.
+  - `cortar_curva(csv, seed, passo)`: tira as linhas da seed com `frame > passo` (temporário + `os.replace`).
+  - `descartar(run_dir)`: move ckpt e link para `checkpoint_descartado_<data>/`.
+- `tools/teste_checkpoint.py --disco`: 14 conferências numa pasta de run temporária. Resultado
+  (`CUDA_VISIBLE_DEVICES= python tools/teste_checkpoint.py --agente td3|cuprl --disco`): **OK nos dois**, saída 0.
+  - duas gravações → só `ckpt_0002000`, link nele, sem `.tmp`; `checkpoint.log` com 2 linhas;
+  - sobras `.tmp`/`checkpoint.novo` apagadas; sem link → `ckpt_*` mais recente;
+  - `buffer_size` 300→600 → "checkpoint incompatível… buffer_size: checkpoint 300, run 600"; `num_train_steps`
+    diferente → 1 aviso;
+  - `observations.npy` truncado em 1000 bytes → "buffer/observations.npy com 9928 bytes, esperado 10928 (truncado?)";
+  - `cortar_curva` tira só a linha da seed 1 com frame 2600 (marcação da seed 0 intacta); `descartar` move tudo.
+- Tamanho: cuprl com 225 transições → 302 MB em 1,1 s (notebook). Estimativa para o buffer cheio (10 000): ~5–6 GB
+  por seed (a T13 mede).
+- O teste de equivalência (T4) continua OK depois da mudança.

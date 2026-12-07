@@ -33,7 +33,7 @@ muda.
     `torch.equal` nos `state_dict` (redes, alvos, otimizadores), `log_alpha`, buffer (`pos`, `full`, `frame`,
     prioridades), geradores, encoder amarrado (`is`), perdas e pesos iguais depois da atualização.
 
-- [ ] T5 — `checkpoint.py`: gravação atômica, `localizar`, `ler_meta`, `conferir`, `cortar_curva`, `descartar` (R2, R3, R6, R9)
+- [x] T5 — `checkpoint.py`: gravação atômica, `localizar`, `ler_meta`, `conferir`, `cortar_curva`, `descartar` (R2, R3, R6, R9)
   - Pasta `ckpt_<passo>.tmp` → `fsync` → `rename` → link `checkpoint` trocado com `os.replace`, `meta.json` por
     último com os tamanhos, limpeza das sobras, `checkpoint.log` com GB e segundos, `BIGUAGYM_CKPT_PAUSA` para o teste.
   - Verificação: casos novos no `teste_checkpoint.py`: salvar duas vezes → um só `ckpt_*` e nenhum `.tmp`; truncar um
