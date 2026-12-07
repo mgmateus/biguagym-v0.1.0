@@ -60,7 +60,7 @@ muda.
     só `ckpt_0002000/` e o link; sem `*.tmp`; com `checkpoint_freq=0` a curva tem as mesmas colunas e o mesmo nº de
     episódios de um run sem a mudança.
 
-- [ ] T9 — `run.py`: localizar, conferir, cortar a curva e carregar (R4, R6, R7)
+- [x] T9 — `run.py`: localizar, conferir, cortar a curva e carregar (R4, R6, R7)
   - Verificação: run da T8 interrompido com `kill -9` no passo ~2300 e repetido → `[retomada] seed 0: passo 2000` no
     `saida.log`, termina em 3000 com saída 0.
 

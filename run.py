@@ -24,7 +24,8 @@ from gymnasium.wrappers import RecordVideo
 from omegaconf import OmegaConf
 
 from config.config import Run
-from logger import Logger, seed_curves, make_log_dir
+import checkpoint
+from logger import Logger, seed_curves, make_log_dir, caminho_run
 from utils import gpu, get_dir
 
 from workspace import Workspace
@@ -145,10 +146,36 @@ class Experiment:
             cfg.env.obs_params.type,
             cfg.num_train_steps,
             path=cfg.curves_path or None,
+            # spec retomada-treino (R5): seed incompleta com checkpoint é retomada, sem apagar as linhas dela
+            tem_checkpoint=lambda s: bool(cfg.get('resume', False))
+            and checkpoint.localizar(self._run_dir(cfg, s), limpar=False) is not None,
         )
 
         self.device = torch.device('cuda:' + str(gpu()) if torch.cuda.is_available() else 'cpu')
         self.__getattribute__(cfg.mode)(cfg)
+
+    @staticmethod
+    def _run_dir(cfg, seed):
+        return caminho_run(cfg.env.name, cfg.agent.name, cfg.env.obs_params.type, run=seed,
+                           base_path=cfg.logs_path or None)
+
+    def _checkpoint_do_run(self, cfg, env, idx):
+        """spec retomada-treino (R4, R6): checkpoint válido e incompleto deste run, já conferido; ou None. Com resume=false, o checkpoint antigo é movido para checkpoint_descartado_*."""
+        run_dir = self._run_dir(cfg, idx)
+        if not cfg.get('resume', False):
+            if checkpoint.descartar(run_dir):
+                print(f'[retomada] resume=false: seed {idx} começa do zero', flush=True)
+            return None
+        ck = checkpoint.localizar(run_dir)
+        if ck is None:
+            return None
+        meta = checkpoint.ler_meta(ck)
+        if meta['passo'] >= cfg.num_train_steps:
+            print(f'[retomada] {ck}: passo {meta["passo"]} >= num_train_steps; ignorado', flush=True)
+            return None
+        for aviso in checkpoint.conferir(meta, cfg, env):
+            print(f'[retomada] aviso: {aviso}', flush=True)
+        return ck
 
     def train(self, cfg):
  
@@ -160,6 +187,13 @@ class Experiment:
 
             cfg.seed = idx
 
+            try:
+                ck = self._checkpoint_do_run(cfg, env, idx)
+            except checkpoint.CheckpointInvalido as e:
+                env.close()   # o Workspace ainda não existe: fecha o simulador aqui (spec vazamento-simulador)
+                print(f'[retomada] ERRO, retomada recusada (nada foi apagado): {e}', file=sys.stderr, flush=True)
+                raise SystemExit(3)
+
             logs_path = make_log_dir(cfg.env.name,
                                      cfg.agent.name,
                                      cfg.env.obs_params.type,
@@ -167,13 +201,25 @@ class Experiment:
                                      base_path=cfg.logs_path or None)
 
             logger = Logger(cfg, logs_path, self.curves_path,
-                            env.action_space, cfg.tensorboard)
+                            env.action_space, cfg.tensorboard, retomar=ck is not None)
             # recorder = GymRecorder(eval_env, logger.eval_dir)
 
             workspace = Workspace(
                 cfg, env, env.action_space.shape,
                 logger, self.device,
             )
+
+            if ck is not None:
+                try:
+                    passo = workspace.carregar_checkpoint(ck)
+                except checkpoint.CheckpointInvalido as e:
+                    env.close()
+                    print(f'[retomada] ERRO, retomada recusada (nada foi apagado): {e}', file=sys.stderr, flush=True)
+                    raise SystemExit(3)
+                # R3: só depois da carga dar certo (uma recusa não apaga nada)
+                n = checkpoint.cortar_curva(self.curves_path, idx, passo)
+                print(f'[retomada] seed {idx}: passo {passo} de {ck}; {n} linhas da curva depois dele descartadas',
+                      flush=True)
 
             workspace.train()
             hydra.core.global_hydra.GlobalHydra.instance().clear()

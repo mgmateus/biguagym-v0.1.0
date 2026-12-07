@@ -144,3 +144,23 @@
 - 1ª tentativa da comparação: 3 processos sem limite de threads na CPU (carga 38, ~800 passos em 13 min); parada e
   refeita com 4 threads cada. Ao parar, um `pkill -f` com o caminho do teste acertou o próprio shell da ferramenta
   (sem efeito nos treinos; nenhum processo de teste sobrou).
+
+## 2026-12-07 — T9: `run.py` (localizar, conferir, carregar e cortar a curva)
+- `Experiment.__init__`: `seed_curves(..., tem_checkpoint=…)`: com `resume=true`, a seed incompleta que tem checkpoint
+  (`checkpoint.localizar(..., limpar=False)` no `caminho_run` da seed) é retomada sem apagar as linhas (R5).
+- `Experiment._checkpoint_do_run(cfg, env, idx)`: `resume=false` → `checkpoint.descartar` (move, não apaga) e começa
+  do zero; senão `localizar` (limpa sobras) → `ler_meta` → ignora checkpoint com passo >= `num_train_steps` →
+  `conferir` (avisos impressos).
+- `Experiment.train`: `CheckpointInvalido` (na conferência ou na carga) → `env.close()` (o Workspace ainda não fecha
+  esse simulador), mensagem `[retomada] ERRO, retomada recusada (nada foi apagado): …` no stderr e `SystemExit(3)`;
+  `Logger(..., retomar=ck is not None)`; `workspace.carregar_checkpoint(ck)`; **só depois** da carga dar certo,
+  `cortar_curva` (uma recusa não apaga nada) e a linha `[retomada] seed S: passo P de <ck>; N linhas da curva depois
+  dele descartadas` (R7).
+- Verificação com `tools/teste_retomada.sh` (td3 + `FalsoGoto-v0`, 3000 passos, `checkpoint_freq=1000`, CPU):
+  - `MATAR_EM=2300` (queda no passo 2400): retoma do 2000, saída 0, curva com 16 episódios, sem repetição, frame
+    crescente, maior salto 200, último frame 2999; `train.log` (0..2999) e `eval.log` com linhas de antes e de depois;
+    um só `ckpt_0002000`, sem sobras. Nenhuma linha da curva para cortar (nenhuma avaliação entre 2000 e a queda).
+  - `EVAL=500 MATAR_EM=2700` (queda no 2800, depois da avaliação do 2500, que gravou a curva): retoma do 2000 e
+    **descarta 2 linhas** da curva (frames 2200 e 2400 da execução morta); todas as conferências OK.
+  - O `eval.log` fica com a avaliação do 2500 duas vezes (passo 2600 da execução morta e da retomada): esperado pelo
+    R7 (os logs são continuados, não cortados); a curva, que vai para o artigo, não repete episódio.
