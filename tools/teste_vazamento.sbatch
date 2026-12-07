@@ -42,7 +42,10 @@ espera_n() {  # $1=pid $2=nº de processos: espera até nsim >= $2 (ou o pid mor
     while kill -0 "$1" 2> /dev/null; do [ "$(nsim)" -ge "$2" ] && return 0; sleep 1; done; return 1
 }
 sinal() {  # $1=nome $2=sinal $3=processos esperados antes do sinal $4=atraso depois de chegar neles
-    "${RUN[@]}" num_train_steps=3000 eval_freq=500 runs=1 > "$D/saida_$1.log" 2>&1 &
+    # Processo em segundo plano de um bash sem controle de jobs nasce com SIGINT ignorado, e o Python então não instala
+    # o KeyboardInterrupt (job 2744: o kill -INT foi ignorado). O embrulho volta o SIGINT ao padrão e faz exec do run.py.
+    "$PY" -c 'import os, signal, sys; signal.signal(signal.SIGINT, signal.SIG_DFL); os.execv(sys.argv[1], sys.argv[1:])' \
+        "${RUN[@]}" num_train_steps=3000 eval_freq=500 runs=1 > "$D/saida_$1.log" 2>&1 &
     local pid=$!
     if espera_n "$pid" "$3"; then
         sleep "$4"
