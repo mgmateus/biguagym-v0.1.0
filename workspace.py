@@ -6,6 +6,7 @@ import gymnasium as gym
 import numpy as np
 from omegaconf import OmegaConf
 
+import checkpoint
 from src.agents.runner import make_runner
 
 
@@ -35,8 +36,19 @@ class Workspace:
 
         self.episode_reward = -np.inf
         self.max_episode_reward = -np.inf
+        self.max_average = -np.inf   # melhor média de avaliação (era local de train(); vai para o checkpoint)
         self.episode_step = 0
         self.episode = 0
+
+        # spec retomada-treino: checkpoint completo a cada checkpoint_freq passos (0 desliga) e retomada
+        self.cfg = cfg
+        self.checkpoint_freq = int(cfg.get('checkpoint_freq', 0) or 0)
+        if self.checkpoint_freq and cfg.agent.family == 'ppo':
+            print('[checkpoint] PPO fora do escopo da retomada: checkpoint desligado', flush=True)
+            self.checkpoint_freq = 0
+        self.passo_inicial = 0
+        self.retomado = False
+        self._recomeco_sem_registro = False
 
         self.agent = self._build_agent(cfg)
 
@@ -67,6 +79,32 @@ class Workspace:
 
     def _cleanup(self):
         pass
+
+    # ------------------------------------------------------------------
+    # Checkpoint (spec retomada-treino)
+    # ------------------------------------------------------------------
+
+    def _contadores(self, step) -> dict:
+        return {'passo': int(step), 'episodio': int(self.episode), 'max_episode_reward': float(self.max_episode_reward),
+                'max_average': float(self.max_average), 'flops_profiled': bool(self.logger._flops_profiled)}
+
+    def salvar_checkpoint(self, step) -> str:
+        """Estado de "antes de executar o passo ``step``": curva em disco até aqui (R3) e checkpoint completo (R1)."""
+        self.logger.flush_curve()
+        return checkpoint.salvar(self.logger.log_path, step, self.agent, self.env, self._contadores(step), self.cfg)
+
+    def carregar_checkpoint(self, ck) -> int:
+        """Carrega o checkpoint ``ck``; o laço de ``train()`` recomeça no passo dele, com um ``reset`` do ambiente e sem
+        registrar o episódio interrompido (R4). Devolve o passo."""
+        c = checkpoint.carregar(ck, self.agent, self.env)
+        self.episode = int(c['episodio'])
+        self.max_episode_reward = float(c['max_episode_reward'])
+        self.max_average = float(c['max_average'])
+        self.logger._flops_profiled = bool(c.get('flops_profiled', False))
+        self.passo_inicial = int(c['passo'])
+        self.retomado = True
+        self._recomeco_sem_registro = True
+        return self.passo_inicial
 
     # ------------------------------------------------------------------
     # Shared utilities
@@ -146,37 +184,46 @@ class Workspace:
             start = time.time()
             eval_duration = 0
 
-            new_best, max_average = False, -np.inf
+            new_best = False
             done, truncated = True, True
 
-            for step in range(self.num_train_steps):
+            for step in range(self.passo_inicial, self.num_train_steps):
+                # passo da retomada: a avaliação e o checkpoint dele já foram feitos antes da queda
+                retomando = self.retomado and step == self.passo_inicial
 
-                if step % self.eval_freq == 0:
+                if step % self.eval_freq == 0 and not retomando:
                     start_eval = time.time()
-                    new_best, max_average = self.evaluate(max_average, step)
+                    new_best, self.max_average = self.evaluate(self.max_average, step)
                     self.logger.save(self.agent, new_best, step)
                     self.logger.flush_curve()
                     eval_duration = time.time() - start_eval
 
                 if done or truncated:
-                    if self.max_episode_reward < self.episode_reward:
-                        self.max_episode_reward = self.episode_reward
+                    if self._recomeco_sem_registro:
+                        # retomada: o episódio interrompido pela queda não entra na curva, e o refeito reusa o número
+                        self._recomeco_sem_registro = False
+                    else:
+                        if self.max_episode_reward < self.episode_reward:
+                            self.max_episode_reward = self.episode_reward
 
-                    duration = (time.time() - start) - eval_duration
-                    self.logger.log('train/episode_reward', self.episode_reward, step)
-                    self.logger.log('train/max_reward', self.max_episode_reward, step)
-                    self.logger.log('train/episode', self.episode, step)
-                    self.logger.log('train/duration', duration, step)
-                    self.logger.record_curve(self.episode, step, self.episode_reward, duration)
-                    self.logger.dump(step)
+                        duration = (time.time() - start) - eval_duration
+                        self.logger.log('train/episode_reward', self.episode_reward, step)
+                        self.logger.log('train/max_reward', self.max_episode_reward, step)
+                        self.logger.log('train/episode', self.episode, step)
+                        self.logger.log('train/duration', duration, step)
+                        self.logger.record_curve(self.episode, step, self.episode_reward, duration)
+                        self.logger.dump(step)
+                        self.episode += 1
 
                     obs = self._reset_env(self.env)
                     done, truncated = False, False
                     self.episode_reward = 0
                     self.episode_step = 0
-                    self.episode += 1
                     start = time.time()
                     eval_duration = 0
+
+                if self.checkpoint_freq and step > 0 and step % self.checkpoint_freq == 0 and not retomando:
+                    self.salvar_checkpoint(step)
 
                 # Action selection (the RL wrapper handles its own exploration and
                 # caches the transition for _store_transition -> observe).
@@ -205,7 +252,7 @@ class Workspace:
 
             # --- final eval and flush ---
             duration = time.time() - start
-            new_best, max_average = self.evaluate(max_average, step)
+            new_best, self.max_average = self.evaluate(self.max_average, step)
             self.logger.save(self.agent, new_best, step)
 
             self.logger.log('train/episode_reward', self.episode_reward, step)

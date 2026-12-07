@@ -120,3 +120,27 @@
   seed incompleta com checkpoint → seed 1 e `md5sum` do CSV igual; sem checkpoint → seed 1 e linhas apagadas; chamada
   antiga (sem `tem_checkpoint`) → igual a antes; `MetersGroup(retomar=True)` mantém o `train.log`, `MetersGroup()`
   apaga; `caminho_run` não cria pastas e é igual ao `make_log_dir`. **T7 OK**, saída 0.
+
+## 2026-12-07 — T8: `workspace.py` (checkpoint periódico e laço retomável)
+- `__init__`: `self.cfg`, `self.checkpoint_freq` (PPO → desligado com aviso, fora do escopo), `self.passo_inicial`,
+  `self.retomado`, `self._recomeco_sem_registro`, `self.max_average` (era local de `train()`).
+- Novos `salvar_checkpoint(step)` (`flush_curve` + `checkpoint.salvar` com passo, episódio, `max_episode_reward`,
+  `max_average`, `flops_profiled`) e `carregar_checkpoint(ck)` (restaura e marca a retomada).
+- `train()`: laço a partir de `passo_inicial`; no passo da retomada não avalia nem grava checkpoint; o 1º fim de
+  episódio depois da retomada só faz `reset` (não registra o episódio interrompido nem incrementa o número); checkpoint
+  no início da iteração múltipla de `checkpoint_freq` (depois da avaliação e do fim de episódio, antes da ação).
+- Verificação (scratchpad `t8`, td3 + `FalsoGoto-v0`, 3000 passos, `eval_freq=1500`, CPU, `OMP_NUM_THREADS=4`; 3 runs:
+  código antigo (`git archive spec/rotacao-hydrone`), novo com `checkpoint_freq=0`, novo com `checkpoint_freq=1000`):
+  - os 3 terminam com saída 0; curvas com as mesmas colunas, 16 linhas e os mesmos `frame`;
+  - `checkpoint_freq=1000`: `checkpoint.log` com "gravado passo 1000: 0.004 GB em 0.1 s" e "passo 2000"; na pasta só
+    `ckpt_0002000/` e o link `checkpoint -> ckpt_0002000`; nenhum `.tmp`.
+- **Achado (anterior à spec):** as recompensas são iguais nos 3 runs só nos 2 primeiros episódios (ações aleatórias do
+  `action_space`, que tem semente) e divergem depois, **inclusive entre o código antigo e o novo sem checkpoint**. O
+  harness não chama `torch.manual_seed` nem `np.random.seed` em lugar nenhum (`grep` em run.py, workspace.py, utils.py,
+  logger.py, src/agents): os pesos iniciais das redes e os sorteios do buffer mudam a cada execução, mesmo com a mesma
+  seed. Consequência: não dá para provar bit a bit que o checkpoint não muda o caminho do treino (a T4 prova que a
+  gravação não altera o estado), e as seeds do artigo hoje só controlam o ambiente e o aquecimento. Fica como
+  sugestão de spec à parte (semear torch/numpy/random pela seed do run), a decidir com o usuário.
+- 1ª tentativa da comparação: 3 processos sem limite de threads na CPU (carga 38, ~800 passos em 13 min); parada e
+  refeita com 4 threads cada. Ao parar, um `pkill -f` com o caminho do teste acertou o próprio shell da ferramenta
+  (sem efeito nos treinos; nenhum processo de teste sobrou).

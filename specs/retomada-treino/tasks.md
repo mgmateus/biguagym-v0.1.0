@@ -52,7 +52,7 @@ muda.
     inalterado (`md5sum`); sem checkpoint → linhas apagadas, como hoje. `MetersGroup(retomar=True)` mantém o arquivo;
     `retomar=False` apaga, como hoje.
 
-- [ ] T8 — `workspace.py`: checkpoint periódico e laço retomável (R1, R3, R4)
+- [x] T8 — `workspace.py`: checkpoint periódico e laço retomável (R1, R3, R4)
   - `checkpoint_freq`, `passo_inicial`, `retomado`, `_recomeco_sem_registro`, `self.max_average`; `flush_curve` +
     `checkpoint.salvar` no início da iteração múltipla de `checkpoint_freq`; sem avaliação nem checkpoint no passo da
     retomada.
