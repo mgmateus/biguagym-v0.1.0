@@ -8,7 +8,7 @@ passos (regra 2). Só a T14 abre o simulador real (num nó do cluster, quando ho
 commit na branch `spec/retomada-treino` e uma entrada no `specs/retomada-treino/log.md`. O submódulo `biguagym` não
 muda.
 
-- [ ] T1 — Preparar a branch
+- [x] T1 — Preparar a branch
   - Merge de `spec/rotacao-hydrone` (`1525649`, com a `vazamento-simulador`) na `spec/retomada-treino`, sem reescrever
     o histórico publicado. Criar `specs/retomada-treino/log.md`.
   - Verificação: `git branch --show-current` → `spec/retomada-treino`;
