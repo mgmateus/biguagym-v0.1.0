@@ -11,6 +11,7 @@ if hasattr(_argparse.ArgumentParser, "_check_help"):
     _argparse.ArgumentParser._check_help = lambda self, action: None
 
 import os
+import signal
 import sys
 
 import hydra
@@ -196,6 +197,14 @@ def main(cfg: Run) -> None:
     Experiment(cfg)
 
 
+def _sair_por_sinal(signum, frame):
+    """SIGTERM (timeout, scancel) e SIGHUP (queda da sessão) viram SystemExit: assim os ``finally`` do Workspace e o
+    ``atexit`` do biguasim rodam e fecham os simuladores (spec vazamento-simulador, R6)."""
+    raise SystemExit(128 + signum)
+
+
 if __name__ == '__main__':
     torch.multiprocessing.set_start_method('spawn')
+    for _s in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(_s, _sair_por_sinal)
     main()

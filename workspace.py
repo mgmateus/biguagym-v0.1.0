@@ -90,36 +90,37 @@ class Workspace:
     def evaluate(self, max_average, step, record_path: str = None) -> tuple:
         from utils import eval_mode as _eval_mode
         eval_env = self._build_eval_env()
-        all_ep_rewards = []
-        start = time.time()
+        try:
+            all_ep_rewards = []
+            start = time.time()
         
-        steps = 0
-        for episode_num in range(self.num_eval_episodes):
-            eval_env.unwrapped.start_recording(f"{self.logger.eval_dir}/eval_{episode_num}.mp4")
-
-            obs = self._reset_env(eval_env)
-            episode_reward = 0
-            episode_over = False
-
-            while not episode_over:
-                with torch.no_grad(), _eval_mode(self.agent):
-                    with self.logger.eval_profiler.record("action_select"):
-                        action = self._select_action(obs, step, eval_mode=True)
-
-                with self.logger.eval_profiler.record("env_step"):
-                    obs, reward_scalar, episode_over, truncated = self._step_env(eval_env, action)
-
-                eval_env.unwrapped.render()
-                episode_over = episode_over or truncated
-                episode_reward += reward_scalar
-                steps += 1
-
             steps = 0
+            for episode_num in range(self.num_eval_episodes):
+                eval_env.unwrapped.start_recording(f"{self.logger.eval_dir}/eval_{episode_num}.mp4")
 
-            eval_env.unwrapped.stop_recording()
-            all_ep_rewards.append(episode_reward)
+                obs = self._reset_env(eval_env)
+                episode_reward = 0
+                episode_over = False
 
-        eval_env.close()
+                while not episode_over:
+                    with torch.no_grad(), _eval_mode(self.agent):
+                        with self.logger.eval_profiler.record("action_select"):
+                            action = self._select_action(obs, step, eval_mode=True)
+
+                    with self.logger.eval_profiler.record("env_step"):
+                        obs, reward_scalar, episode_over, truncated = self._step_env(eval_env, action)
+
+                    eval_env.unwrapped.render()
+                    episode_over = episode_over or truncated
+                    episode_reward += reward_scalar
+                    steps += 1
+
+                steps = 0
+
+                eval_env.unwrapped.stop_recording()
+                all_ep_rewards.append(episode_reward)
+        finally:
+            eval_env.close()   # R4: fecha o simulador de avaliação mesmo com exceção (spec vazamento-simulador)
         mean_ep_reward = float(np.mean(all_ep_rewards))
         best_id = int(np.argmax(all_ep_rewards))
         best_ep_reward = all_ep_rewards[best_id]
@@ -141,81 +142,82 @@ class Workspace:
     def train(self) -> None:
         self.logger.system_monitor.start()
 
-        start = time.time()
-        eval_duration = 0
+        try:
+            start = time.time()
+            eval_duration = 0
 
-        new_best, max_average = False, -np.inf
-        done, truncated = True, True
+            new_best, max_average = False, -np.inf
+            done, truncated = True, True
 
-        for step in range(self.num_train_steps):
+            for step in range(self.num_train_steps):
 
-            if step % self.eval_freq == 0:
-                start_eval = time.time()
-                new_best, max_average = self.evaluate(max_average, step)
-                self.logger.save(self.agent, new_best, step)
-                self.logger.flush_curve()
-                eval_duration = time.time() - start_eval
+                if step % self.eval_freq == 0:
+                    start_eval = time.time()
+                    new_best, max_average = self.evaluate(max_average, step)
+                    self.logger.save(self.agent, new_best, step)
+                    self.logger.flush_curve()
+                    eval_duration = time.time() - start_eval
 
-            if done or truncated:
-                if self.max_episode_reward < self.episode_reward:
-                    self.max_episode_reward = self.episode_reward
+                if done or truncated:
+                    if self.max_episode_reward < self.episode_reward:
+                        self.max_episode_reward = self.episode_reward
 
-                duration = (time.time() - start) - eval_duration
-                self.logger.log('train/episode_reward', self.episode_reward, step)
-                self.logger.log('train/max_reward', self.max_episode_reward, step)
-                self.logger.log('train/episode', self.episode, step)
-                self.logger.log('train/duration', duration, step)
-                self.logger.record_curve(self.episode, step, self.episode_reward, duration)
-                self.logger.dump(step)
+                    duration = (time.time() - start) - eval_duration
+                    self.logger.log('train/episode_reward', self.episode_reward, step)
+                    self.logger.log('train/max_reward', self.max_episode_reward, step)
+                    self.logger.log('train/episode', self.episode, step)
+                    self.logger.log('train/duration', duration, step)
+                    self.logger.record_curve(self.episode, step, self.episode_reward, duration)
+                    self.logger.dump(step)
 
-                obs = self._reset_env(self.env)
-                done, truncated = False, False
-                self.episode_reward = 0
-                self.episode_step = 0
-                self.episode += 1
-                start = time.time()
-                eval_duration = 0
+                    obs = self._reset_env(self.env)
+                    done, truncated = False, False
+                    self.episode_reward = 0
+                    self.episode_step = 0
+                    self.episode += 1
+                    start = time.time()
+                    eval_duration = 0
 
-            # Action selection (the RL wrapper handles its own exploration and
-            # caches the transition for _store_transition -> observe).
-            with torch.no_grad():
-                with self.logger.train_profiler.record("action_select"):
-                    action = self._select_action(obs, step, eval_mode=False)
+                # Action selection (the RL wrapper handles its own exploration and
+                # caches the transition for _store_transition -> observe).
+                with torch.no_grad():
+                    with self.logger.train_profiler.record("action_select"):
+                        action = self._select_action(obs, step, eval_mode=False)
 
-            if step >= self.init_steps and self.agent.ready(step):
-                if not self.logger._flops_profiled:
-                    # First eligible update: profile FLOPs (this IS the update).
-                    self.logger.profile_agent_flops(self.agent.update, self.logger, step)
-                else:
-                    with self.logger.train_profiler.record("agent_update"):
-                        self.agent.update(self.logger, step)
+                if step >= self.init_steps and self.agent.ready(step):
+                    if not self.logger._flops_profiled:
+                        # First eligible update: profile FLOPs (this IS the update).
+                        self.logger.profile_agent_flops(self.agent.update, self.logger, step)
+                    else:
+                        with self.logger.train_profiler.record("agent_update"):
+                            self.agent.update(self.logger, step)
 
-            with self.logger.train_profiler.record("env_step"):
-                next_obs, reward_scalar, done, truncated = self._step_env(self.env, action)
-            self.logger.log('train/reward', reward_scalar, step)
-            self.episode_reward += reward_scalar
+                with self.logger.train_profiler.record("env_step"):
+                    next_obs, reward_scalar, done, truncated = self._step_env(self.env, action)
+                self.logger.log('train/reward', reward_scalar, step)
+                self.episode_reward += reward_scalar
 
-            with self.logger.train_profiler.record("store_transition"):
-                self._store_transition(obs, action, reward_scalar, next_obs, done, truncated)
+                with self.logger.train_profiler.record("store_transition"):
+                    self._store_transition(obs, action, reward_scalar, next_obs, done, truncated)
 
-            obs = next_obs
-            self.episode_step += 1
+                obs = next_obs
+                self.episode_step += 1
 
-        # --- final eval and flush ---
-        duration = time.time() - start
-        new_best, max_average = self.evaluate(max_average, step)
-        self.logger.save(self.agent, new_best, step)
+            # --- final eval and flush ---
+            duration = time.time() - start
+            new_best, max_average = self.evaluate(max_average, step)
+            self.logger.save(self.agent, new_best, step)
 
-        self.logger.log('train/episode_reward', self.episode_reward, step)
-        self.logger.log('train/max_reward', self.max_episode_reward, step)
-        self.logger.log('train/episode', self.episode, step)
-        self.logger.log('train/duration', duration, step)
-        self.logger.dump(step)
+            self.logger.log('train/episode_reward', self.episode_reward, step)
+            self.logger.log('train/max_reward', self.max_episode_reward, step)
+            self.logger.log('train/episode', self.episode, step)
+            self.logger.log('train/duration', duration, step)
+            self.logger.dump(step)
 
-        self.logger.record_curve(self.episode, step, self.episode_reward, duration)
-        self.logger.flush_curve()
-
-        self.env.close()
+            self.logger.record_curve(self.episode, step, self.episode_reward, duration)
+            self.logger.flush_curve()
+        finally:
+            self.env.close()   # R5/R6: fecha o simulador de treino também em exceção (spec vazamento-simulador)
         self.logger.save_profilers()
 
         self._cleanup()
