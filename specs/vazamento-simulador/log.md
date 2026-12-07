@@ -140,3 +140,15 @@
   - nenhum traceback de `atexit`; monitor: máx. 2 processos; 0 no fim.
 - **Passou (R6).** Observação: com SIGTERM a saída do Hydra é 1 (e não 143) por causa do `SignalError`; as filas
   tratam qualquer saída ≠ 0 como erro, o que é o esperado para um run interrompido.
+
+## 2026-12-06 — T7: correção levada para a branch de treino `spec/rotacao-hydrone` (R7)
+
+- Submódulo (worktree `goto`): `git fetch git@github.com:ttszin/biguagym.git spec/vazamento-simulador` e
+  `git merge --ff-only FETCH_HEAD` → `spec/rotacao-hydrone` em `363e19a`; push no fork `ttszin` (SSH).
+- Repositório (worktree `goto`): `git merge --no-ff spec/vazamento-simulador` → `01919ff`; push no `origin` (`mgmateus`).
+  Nada em `hydrone-furg/*`.
+- Verificação: `git log --oneline -3` mostra o merge `01919ff`; `grep -n "__on_exit__" biguagym/core/base_env.py` →
+  linha 658; `git status` limpo e igual ao `origin/spec/rotacao-hydrone`; `git ls-remote` do fork `ttszin` →
+  `spec/rotacao-hydrone` = `363e19a`.
+- `tools/teste_vazamento.sbatch` ganhou `TESTE=v1` (comando da T8).
+- **Passou (R7, parte de código).**

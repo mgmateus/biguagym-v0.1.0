@@ -6,6 +6,7 @@
 #   base  — T3/T5 (linha de base e R3/R4): run.py 2000 passos, eval_freq=500 + monitor; confere o eval_0.mp4 (R3)
 #   close — T4 (R1/R2): smoke_test.py --steps 50 e tools/teste_close.py
 #   r5    — T5 (R5): run.py 1000 passos, eval_freq=500, runs=2 + monitor
+#   v1    — T8 (R7): HydroneGotoPilares-v1 + cuprl, 3000 passos, eval_freq=1000
 #   r6    — T6 (R6): três rodadas (kill -INT numa avaliação, kill -TERM no treino, timeout -s TERM 90) e os processos
 #           Holodeck 15 s depois de cada uma
 # COMMIT (padrão origin/spec/vazamento-simulador): o que testar (git checkout --detach).
@@ -81,6 +82,13 @@ r6)
     rc=$?; sleep 15
     echo "$(date +%T) timeout: saída $rc; processos Holodeck 15 s depois: $(nsim)"
     grep -l "atexit\|Traceback" "$D"/saida_*.log 2> /dev/null | sed 's/^/com traceback: /'
+    ;;
+v1)  # T8 (R7): -v1 + cuprl, como nos treinos do artigo
+    "$PY" run.py hydra/launcher=basic env=HydroneGotoPilares-v1 agent=cuprl num_train_steps=3000 eval_freq=1000 \
+        num_eval_episodes=1 agent.learning_starts=500 runs=1 logs_path="$D" curves_path="$D/curves" > "$D/saida.log" 2>&1
+    echo "run.py: saída $?"
+    for f in $(find "$D" -name train.log -o -name eval.log); do echo "== $f"; tail -3 "$f"; done
+    echo "linhas com nan/inf nos logs: $(find "$D" -name '*.log' ! -name 'saida*' -exec grep -ai -E '\bnan\b|\binf\b' {} + | wc -l)"
     ;;
 *) echo "TESTE desconhecido: $TESTE"; kill "$mon"; exit 2 ;;
 esac

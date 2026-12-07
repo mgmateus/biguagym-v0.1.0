@@ -54,7 +54,7 @@ passos (regra 2). Depois de cada tarefa que abre o simulador: conferir órfãos 
     <pid>` durante o treino; `timeout -s TERM 90 python run.py ...` → em todas, 0 processos Holodeck ~15 s depois, e o
     `saida.log` mostra a saída (sem traceback de `atexit`).
 
-- [ ] T7 — Levar a correção para a branch de treino (R7)
+- [x] T7 — Levar a correção para a branch de treino (R7)
   - Merge da `spec/vazamento-simulador` na `spec/rotacao-hydrone`, no submódulo e no repositório (worktree `goto`);
     push só no `origin` (fork `mgmateus`) e nos forks `ttszin`. Nunca em `hydrone-furg/*`.
   - Verificação: `git -C .claude/worktrees/goto log --oneline -3` mostra o merge; `grep -n "__on_exit__"
