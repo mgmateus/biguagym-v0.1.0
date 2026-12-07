@@ -39,7 +39,7 @@ passos (regra 2). Depois de cada tarefa que abre o simulador: conferir órfãos 
   - Verificação: `python smoke_test.py --env HydroneGotoPilares-v0 --steps 50` → `summary.json` com
     `sim_alive_after_env_close: false`; `python tools/teste_close.py` → sem exceção e 0 processos no fim.
 
-- [ ] T5 — ⏱ `try/finally` em `Workspace.evaluate()` e `Workspace.train()` + ponteiro do submódulo (R3, R4, R5)
+- [x] T5 — ⏱ `try/finally` em `Workspace.evaluate()` e `Workspace.train()` + ponteiro do submódulo (R3, R4, R5)
   - Mudanças do design §2 e §3 em `workspace.py`; commit no repositório com o novo ponteiro do submódulo.
   - Verificação:
     - o comando da T3 + monitor → processos ≤ 2 em todas as amostras; VRAM no fim ≈ VRAM depois da 1ª avaliação

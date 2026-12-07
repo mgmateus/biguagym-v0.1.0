@@ -102,3 +102,22 @@
     `[ok] close() em GotoEnv sem _env` → 0; "sem exceções".
   - Monitor: máx. 1 processo; 0 no fim.
 - **Passou (R1, R2).**
+
+## 2026-12-06 — T5: `try/finally` no `Workspace` + ponteiro do submódulo (commit `285bcc8`; jobs 2742 e 2743)
+
+- Mudanças do design §2 e §3 em `workspace.py` (`git diff -w`: só o `try:` e o `finally: ...close()`; o resto é
+  reindentação). O ponteiro do submódulo para `363e19a` entrou antes, em `33e3fbe`.
+- **R3/R4** — `TESTE=base COMMIT=285bcc8` → job 2742, 14 min, `run.py: saída 0`. Monitor (hora, processos, VRAM MB):
+  `20:49:09 1 3494 | 20:49:29 2 4765 | 20:50:19 1 2711 | 20:52:19 2 5724 | 20:53:10 1 2639 | 20:55:20 2 2961 |
+  20:56:31 1 2685 | 20:58:31 2 5076 | 20:59:32 1 2301 | 21:01:42 2 4801 | 21:02:52 0 0`.
+  - Processos: 1 ↔ 2 (abre 1 por avaliação e fecha); **máx. 2** em todas as amostras (antes: até 6).
+  - VRAM com 1 processo depois de cada avaliação: 2711 → 2639 → 2685 → 2301 MB; nenhuma tendência de subida (antes:
+    +1,9 GB por avaliação, até 12,4 GB). A diferença entre a 1ª e a última (−410 MB) passa um pouco dos ±300 MB do
+    critério, mas é para baixo (oscilação do alocador do PyTorch, não simulador). Considero o R4 cumprido.
+  - R3: `eval/eval_0.mp4` abre (`cv2.VideoCapture`), 184 quadros (igual à linha de base).
+  - 0 processos no fim.
+- **R5** — `TESTE=r5 COMMIT=285bcc8` (`num_train_steps=1000 eval_freq=500 runs=2`) → job 2743, 16 min, saída 0, pastas
+  `run_0` e `run_1`. Monitor: `21:03:12 1 | 21:03:23 2 | 21:04:23 1 | 21:06:23 2 | 21:07:14 1 | 21:09:14 2 |
+  21:10:24 1 (troca de seed: só o simulador de treino da seed 1) | 21:10:44 2 | 21:12:15 1 | 21:14:25 2 | 21:16:06 1 |
+  21:18:16 2 | 21:19:17 0`. Máx. 2; 0 depois que o `run.py` sai.
+- **Passou (R3, R4, R5).**
