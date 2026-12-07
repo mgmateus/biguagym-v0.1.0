@@ -40,7 +40,7 @@ muda.
     `.npy` → `CheckpointInvalido` com o nome do arquivo; `buffer_size` diferente em `conferir` → erro;
     `cortar_curva` num CSV de exemplo → só somem as linhas da seed com `frame > S`.
 
-- [ ] T6 — `tools/env_falso.py` e `tools/run_falso.py`
+- [x] T6 — `tools/env_falso.py` e `tools/run_falso.py`
   - `FalsoGoto-v0` (Box) e `FalsoGoto-v1` (Dict `rgb`/`depth`/`state` com as formas do `HydroneGotoPilares-v1`),
     episódios de 200 passos, `self.rng`, `start_recording`/`stop_recording`/`render`/`close` sem efeito.
   - Verificação: `python tools/run_falso.py hydra/launcher=basic env=FalsoGoto-v0 agent=td3 num_train_steps=600

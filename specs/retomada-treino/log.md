@@ -92,3 +92,19 @@
 - Tamanho: cuprl com 225 transições → 302 MB em 1,1 s (notebook). Estimativa para o buffer cheio (10 000): ~5–6 GB
   por seed (a T13 mede).
 - O teste de equivalência (T4) continua OK depois da mudança.
+
+## 2026-12-07 — T6: `tools/env_falso.py` e `tools/run_falso.py`
+- `tools/env_falso.py` (novo): registra `FalsoGoto-v0` (Box 12) e `FalsoGoto-v1` (Dict rgb 9×100×100 uint8, depth
+  9×100×100 float32, state 9); ação Box(3); truncado em 200 passos; observações e recompensa do `self.rng`
+  (re-semeado no `reset(seed=)`); gravação de vídeo/render/close sem efeito; ignora os kwargs do `run.py`.
+- `tools/run_falso.py` (novo): registra os falsos e executa o `run.py` com `runpy.run_path(..., run_name='__main__')`.
+  1ª versão importava `run` e chamava `run.main()`: o Hydra falhou com "Primary config module 'config' not found"
+  (ele resolve `config_path` relativo ao script principal); trocado pelo `runpy`, que mantém também o tratamento de
+  sinais do `run.py`.
+- Verificação (no scratchpad, cwd próprio para os `crash.log`/`fault.log`):
+  - `run_falso.py hydra/launcher=basic env=FalsoGoto-v0 agent=td3 num_train_steps=600 eval_freq=300
+    num_eval_episodes=1 runs=1 agent.learning_starts=200 logs_path=… curves_path=…` → saída 0 em 18 s; curva com 3
+    episódios (frames 200, 400, 599) + a linha inicial do passo 0 com `-inf` (comportamento já existente do harness).
+  - o mesmo com `env=FalsoGoto-v1 agent=cuprl` → saída 0 em 1 min 48 s (RTX 3050 do notebook); 3 episódios; perdas
+    finitas (`critic_loss` 6e-4, `actor_loss` -0,54, `curl_loss` 4,85); o único `-inf` do `train.log` é a mesma linha
+    do passo 0.
