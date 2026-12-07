@@ -48,7 +48,7 @@ passos (regra 2). Depois de cada tarefa que abre o simulador: conferir órfãos 
     - `python run.py ... num_train_steps=1000 eval_freq=500 runs=2` + monitor → durante a 2ª seed, só os processos
       dela; 0 processos depois que o `run.py` sai (R5).
 
-- [ ] T6 — ⏱ Tratador de SIGTERM/SIGHUP no `run.py` (R6)
+- [x] T6 — ⏱ Tratador de SIGTERM/SIGHUP no `run.py` (R6)
   - Mudança do design §4; commit.
   - Verificação, com o comando da T3 + monitor, em três rodadas: `kill -INT <pid>` durante uma avaliação; `kill -TERM
     <pid>` durante o treino; `timeout -s TERM 90 python run.py ...` → em todas, 0 processos Holodeck ~15 s depois, e o

@@ -121,3 +121,22 @@
   21:10:24 1 (troca de seed: só o simulador de treino da seed 1) | 21:10:44 2 | 21:12:15 1 | 21:14:25 2 | 21:16:06 1 |
   21:18:16 2 | 21:19:17 0`. Máx. 2; 0 depois que o `run.py` sai.
 - **Passou (R3, R4, R5).**
+
+## 2026-12-06 — T6: tratador de SIGTERM/SIGHUP no `run.py` (commit `43d622a`; job 2747)
+
+- Mudança do design §4 (`import signal`; `_sair_por_sinal` → `SystemExit(128 + signum)` para SIGTERM e SIGHUP, só
+  no `__main__`).
+- 1ª tentativa (job 2744): o `kill -INT` foi **ignorado** (o treino continuou e abriu outra avaliação). Causa: no script
+  de teste, o `run.py` era lançado com `&` por um bash sem controle de jobs, que inicia o processo com SIGINT ignorado; o
+  Python então não instala o `KeyboardInterrupt`. Artefato do teste, não do código (Ctrl+C num terminal funciona).
+  Correção no teste (`fcc4327`): um embrulho volta o SIGINT ao padrão e faz `exec` do `run.py`. O job 2744 foi
+  cancelado (`scancel`, que manda SIGTERM): 20 s depois, 0 processos Holodeck e nenhum `run.py` no cluster2.
+- `TESTE=r6 COMMIT=43d622a` → job 2747, 5 min 23 s:
+  - `kill -INT` durante a avaliação do passo 0 (2 processos) → saída 130 (`KeyboardInterrupt`); **0 processos 15 s depois**;
+  - `kill -TERM` durante o treino (1 processo) → saída 1; traceback `posix_ipc.SignalError: The wait was interrupted by
+    a signal` (o sinal interrompeu a espera no semáforo do biguasim, que virou exceção; os `finally` rodaram);
+    **0 processos 15 s depois**;
+  - `timeout -s TERM 90 python run.py ...` → saída 124; **0 processos 15 s depois**;
+  - nenhum traceback de `atexit`; monitor: máx. 2 processos; 0 no fim.
+- **Passou (R6).** Observação: com SIGTERM a saída do Hydra é 1 (e não 143) por causa do `SignalError`; as filas
+  tratam qualquer saída ≠ 0 como erro, o que é o esperado para um run interrompido.
