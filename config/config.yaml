@@ -17,6 +17,10 @@ num_eval_episodes: 5
 eval_freq: 100000
 # first step at which the agent may update (off-policy warmup; 0 for PPO)
 init_steps: ${agent.learning_starts}
+# checkpoint completo (redes, otimizadores, buffer, passo, RNG) a cada N passos; 0 desliga (spec retomada-treino)
+checkpoint_freq: 250000
+# retoma do checkpoint do run, se houver; resume=false recomeça do zero (o checkpoint antigo é renomeado, não apagado)
+resume: true
 
 # --- environment ---
 # Pass any biguagym gym id directly, e.g.  python run.py env=DjiMatriceLand-v0

@@ -32,6 +32,9 @@ class Run:
     eval_freq: int = 10_000
     # first step at which updates may run (off-policy warmup; 0 for PPO)
     init_steps: int = 5_000
+    # full checkpoint every N steps (0 disables) and auto-resume from it (spec retomada-treino)
+    checkpoint_freq: int = 250_000
+    resume: bool = True
 
     # environment gym id, e.g. "BlueBoatNav-v0" (override with env=<GymId>);
     # run.py expands it into a structured node {name, obs_params, kwargs}.

@@ -15,7 +15,7 @@ muda.
     `git merge-base --is-ancestor spec/vazamento-simulador HEAD && echo ok` → `ok`;
     `grep -c "finally" workspace.py` → 2.
 
-- [ ] T2 — Parâmetros `checkpoint_freq` e `resume` (R1, R6)
+- [x] T2 — Parâmetros `checkpoint_freq` e `resume` (R1, R6)
   - `config/config.yaml`: `checkpoint_freq: 250000` e `resume: true`; os mesmos campos em `config/config.py` (`Run`).
   - Verificação: `python run.py --cfg job hydra/launcher=basic | grep -E "checkpoint_freq|resume"` →
     `checkpoint_freq: 250000` e `resume: true`.
