@@ -483,3 +483,19 @@ Causas e correções (sem simulador; `pytest tests` → 220 passed):
 - cluster1 (`uptime`: up 2 dias 23:46, ou seja, reiniciou em 02/12 ~19:56): 0 processos Holodeck. Último passo gravado na curva: s0 99909, s1 99874, s2 99860 (a curva só é gravada a cada avaliação, de 100k em 100k; não há checkpoint). Os ~1,5 dia de treino depois dos 100k foram perdidos.
 - Conclusão: não há treino do Goto rodando. As curvas até 100k ficam como referência; o relançamento (5 seeds × 1M) espera a correção do vazamento (spec `vazamento-simulador`) e, de preferência, a retomada (`retomada-treino`).
 - Alerta "Storage Device Problems" no SSD `/dev/nvme0n1` (SM2P41C8-512GC5), "likely to fail soon": é do **notebook** (KDE; `lsblk` do notebook mostra esse modelo), não do lab. O popup aparecia por cima da janela do AnyDesk. Corrigido depois de a sessão tcc apontar.
+
+### 2026-12-07 10:43 — status dos 5 runs de 1M (pedido do coorientador)
+Leitura no login (squeue + `srun --overlap` nos jobs), sem mexer em nada:
+
+| Seed | Job / nó | Passo | Episódios | Recompensa média (últ. 20 ep.) | actor_loss |
+|---|---|---|---|---|---|
+| 0 | 2751 / cluster1 | 79 007 | 519 | -1,031 | 0,37 |
+| 1 | 2751 / cluster1 | 78 570 | 519 | -1,032 | 0,34 |
+| 2 | 2751 / cluster1 | 78 622 | 516 | -1,029 | 0,31 |
+| 3 | 2754 / cluster2 | 70 883 | 467 | -1,029 | 0,21 |
+| 4 | 2754 / cluster2 | 71 458 | 444 | -1,026 | **-22,9** |
+
+- Ritmo: cluster1 ~1,68 passos/s por seed (13 h 02 min), cluster2 ~2,03 (9 h 43 min). Previsão de 1M: cluster2 ~12/12, cluster1 ~13/12.
+- Simuladores: 4 no cluster1 e 3 no cluster2 (treinos + no máximo 1 de avaliação); RAM disponível 31 e 41 GB. Vazamento resolvido.
+- Recompensa ainda parada em ~-1,03 por episódio (~150 passos por episódio). A seed 4 tem actor_loss ~-23 (as outras ~+0,3): Q alto, possível superestimação do crítico; acompanhar.
+- Primeira avaliação com o agente treinado: 100k passos, ~14 h (cluster1) e ~14 h 45 (cluster2). Taxa de sucesso ainda não é gravada.
