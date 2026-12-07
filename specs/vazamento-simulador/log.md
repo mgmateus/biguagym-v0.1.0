@@ -65,3 +65,40 @@
   `SkyDive`; `/home` 83%.
 - Observação: o home do login é outro disco; o `sbatch` lê o script do login, então o script é copiado da branch
   (`git show origin/spec/vazamento-simulador:tools/teste_vazamento.sbatch > ~/teste_vazamento.sbatch`) antes de cada envio.
+
+## 2026-12-06 — T3: linha de base no cluster2, antes da correção (job 2740)
+
+- 1ª tentativa (job 2738, 45 s): erro meu no script, `OSError: Cannot save file into a non-existent directory:
+  '.../base_2738/curves'` (o `seed_curves` não cria a pasta). Corrigido em `33e3fbe` (que levou junto, sem querer, o
+  ponteiro do submódulo para `363e19a`; a T3 roda fixada em `b82a459`, ponteiro `364ba77`, sem a correção).
+- `TESTE=base COMMIT=b82a459 sbatch --export=ALL ~/teste_vazamento.sbatch` → job 2740, cluster2, 14 min 44 s, `run.py: saída 0`.
+  Comando: `run.py hydra/launcher=basic env=HydroneGotoPilares-v0 agent=td3 num_train_steps=2000 eval_freq=500
+  num_eval_episodes=1 runs=1 agent.learning_starts=500` + `monitor_sim.sh` (`logs/vazamento/base_2740/monitor.csv`).
+- Monitor (processos Holodeck, VRAM somada das 2 V100S):
+
+  | hora | processos | VRAM (MB) | |
+  |---|---|---|---|
+  | 20:33:26 | 1 | 8 | simulador de treino abrindo |
+  | 20:33:56 | 2 | 2920 | avaliação do passo 0 |
+  | 20:36:47 | 3 | 4739 | avaliação dos 500 |
+  | 20:39:58 | 4 | 8291 | avaliação dos 1000 |
+  | 20:43:09 | 5 | 9971 | avaliação dos 1500 |
+  | 20:46:40 | 6 | 12427 | avaliação final |
+  | 20:47:50 | 0 | 0 | depois que o Python sai (o `atexit` fecha tudo) |
+
+- **Conclusão: vazamento reproduzido.** +1 processo por avaliação, sem nunca diminuir, e a VRAM sobe junto (~+1,9 GB por
+  avaliação), até 6 processos e 12,4 GB. `eval_0.mp4` abre, 184 quadros. 0 processos no fim.
+
+## 2026-12-06 — T4: `BiguaGymEnv.close()` encerra o simulador (submódulo `363e19a`; job 2741)
+
+- Mudança do design §1 em `biguagym/core/base_env.py` (`import atexit`; `close()` com `__dict__.pop("_env")`,
+  `__on_exit__()` e `atexit.unregister`). Nenhuma subclasse sobrescreve `close()`; no biguasim 1.1.0 o `atexit.register`
+  da linha 1141 é do caminho do Windows, então no Linux há um único registro (linha 1090). Commit `363e19a` no submódulo,
+  publicado no fork `ttszin` (push por SSH; o remote HTTPS pede usuário).
+- `TESTE=close COMMIT=33e3fbe` → job 2741, 1 min:
+  - `smoke_test.py --env HydroneGotoPilares-v0 --steps 50` → saída 0; `"sim_alive_after_env_close": false`,
+    `"sim_alive_after_on_exit": false` (antes da correção, em 2026-09-28: `true`/`false`);
+  - `tools/teste_close.py`: depois do `gym.make` 1 processo; `[ok] 1ª close() (0.4 s)` → 0; `[ok] 2ª close()` → 0;
+    `[ok] close() em GotoEnv sem _env` → 0; "sem exceções".
+  - Monitor: máx. 1 processo; 0 no fim.
+- **Passou (R1, R2).**

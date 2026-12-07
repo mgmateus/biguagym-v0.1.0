@@ -28,13 +28,13 @@ passos (regra 2). Depois de cada tarefa que abre o simulador: conferir órfãos 
   - Verificação: `bash -n tools/teste_vazamento.sbatch`; no cluster2, `git -C ~/vazamento-simulador log --oneline -1` e
     `git -C ~/vazamento-simulador/biguagym log --oneline -1` → os commits da branch.
 
-- [ ] T3 — ⏱ Linha de base, antes da correção (reproduz o vazamento)
+- [x] T3 — ⏱ Linha de base, antes da correção (reproduz o vazamento)
   - Verificação: `python run.py env=HydroneGotoPilares-v0 agent=td3 num_train_steps=2000 eval_freq=500
     num_eval_episodes=1 runs=1 agent.learning_starts=500` + `monitor_sim.sh` → o nº de processos sobe +1 a cada
     avaliação (passos 0, 500, 1000, 1500 e a final: até 6) e a VRAM sobe junto. Se a VRAM (32 GB no cluster2) chegar
     a ~90%, interromper. Com ≥ 4 processos o vazamento já está demonstrado. CSV e conclusão no `log.md`.
 
-- [ ] T4 — `BiguaGymEnv.close()` encerra o simulador (submódulo) (R1, R2, R3)
+- [x] T4 — `BiguaGymEnv.close()` encerra o simulador (submódulo) (R1, R2, R3)
   - Mudança do design §1 em `biguagym/core/base_env.py`; commit no submódulo.
   - Verificação: `python smoke_test.py --env HydroneGotoPilares-v0 --steps 50` → `summary.json` com
     `sim_alive_after_env_close: false`; `python tools/teste_close.py` → sem exceção e 0 processos no fim.
