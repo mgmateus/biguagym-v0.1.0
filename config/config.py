@@ -28,7 +28,7 @@ class Run:
 
     # training schedule
     num_train_steps: int = 1_000_000
-    num_eval_episodes: int = 5
+    num_eval_episodes: int = 20   # spec taxa-sucesso (R9)
     eval_freq: int = 10_000
     # first step at which updates may run (off-policy warmup; 0 for PPO)
     init_steps: int = 5_000

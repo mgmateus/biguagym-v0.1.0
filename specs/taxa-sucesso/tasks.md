@@ -25,7 +25,7 @@ Status: aprovado
   - Verificação: `ENV=FalsoGotoInfo-v0 DIR=... bash tools/teste_retomada.sh` → OK, e `episodios_treino.csv` sem
     episódio repetido, frames crescentes, linhas depois do passo 2000 cortadas. Retomar de um checkpoint gravado pelo
     código de `spec/retomada-treino` (worktree `retomada-treino`) com o código novo → roda até o fim
-- [ ] T7 — `num_eval_episodes: 20` em `config/config.yaml` e `config/config.py` (R9)
+- [x] T7 — `num_eval_episodes: 20` em `config/config.yaml` e `config/config.py` (R9)
   - Verificação: `grep num_eval_episodes config/config.*` → 20; run falso de 3000 passos sem `num_eval_episodes` na
     linha de comando → `eval/episodios_<passo>.csv` com 20 linhas
 - [ ] T8 — `tools/avaliar_sucesso.py` (configuração pelo caminho e `meta.json`, `Workspace` com logger mínimo,

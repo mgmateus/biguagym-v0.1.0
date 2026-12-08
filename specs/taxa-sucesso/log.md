@@ -114,3 +114,11 @@
     problema da T11 da retomada). O run antigo seguiu até o fim, em paralelo com o novo, na mesma pasta.
   - Refeito como script (`bash t6b.sh`).
 - Nenhum processo de teste sobrou.
+
+## 2026-12-08 — T7: 20 episódios por avaliação (R9)
+- `config/config.yaml:16` e `config/config.py:31`: `num_eval_episodes` passou de 5 para 20.
+- Verificação:
+  - `grep` → 20 nos dois arquivos.
+  - Run falso de 1000 passos (`FalsoGotoInfo-v0`, td3, `eval_freq=1000`), **sem** `num_eval_episodes` na linha de
+    comando → saída 0. `eval/episodios_0.csv` e `episodios_999.csv` com 20 episódios cada; `success_rate` 0,5 (20 =
+    5 voltas da tabela de 4).

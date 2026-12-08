@@ -13,7 +13,7 @@ logs_path: ''
 
 # --- training schedule ---
 num_train_steps: 1000000
-num_eval_episodes: 5
+num_eval_episodes: 20   # spec taxa-sucesso (R9): taxa de sucesso em degraus de 5%
 eval_freq: 100000
 # first step at which the agent may update (off-policy warmup; 0 for PPO)
 init_steps: ${agent.learning_starts}
