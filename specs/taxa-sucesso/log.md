@@ -57,3 +57,38 @@
   episódio faz outro, então o falso começa na 2ª linha da tabela. As contagens não mudam. Corrigi a ordem esperada
   no teste; o código não mudou.
 - Verificação: `tools/teste_sucesso.py` (todos) → 27/27 `[ok]`.
+
+## 2026-12-08 — T5: sucesso nos episódios de treino
+- `logger.py`:
+  - `Logger.episodios_treino_path` = `<run>/episodios_treino.csv`, apagado no início quando `retomar=False` (como o
+    `train.log`);
+  - `registrar_episodio_treino(linha)` acrescenta a linha na hora, com cabeçalho se o arquivo for novo.
+- `workspace.py`:
+  - `self._info_treino` guarda o `info` do passo de treino logo depois do `_step_env`. É preciso porque a avaliação
+    roda **antes** do bloco de fim de episódio, na mesma iteração, e sobrescreve o `_ultimo_info`.
+  - Novo `_registrar_sucesso_treino(step, truncado)`: `train/reached_goals` e `train/success` (se o ambiente
+    informa) e a linha do CSV.
+  - É chamado no fim de cada episódio (junto do `record_curve`, e não no episódio interrompido pela retomada) e no
+    bloco final do treino.
+- Runs (no notebook, td3, 3000 passos, `eval_freq=1500`, `num_eval_episodes=8`, `learning_starts=500`):
+  `run_falso.py env=FalsoGotoInfo-v0 ...` e `env=FalsoGoto-v0 ...` → saída 0 nos dois.
+- **`FalsoGotoInfo-v0`:**
+  - `eval.log` com `success_rate` 0,5, `mean_reached_goals` 0,75 e `reason_timeout`/`parede`/`obstaculo`
+    4/2/2 nas 3 avaliações;
+  - `eval/episodios_{0,1500,2999}.csv` com 8 linhas cada;
+  - `episodios_treino.csv` com os mesmos 21 `frame` da curva;
+  - 19 episódios completos com alvos, motivos e durações da tabela, começando na 2ª linha (o `reset` inicial do
+    harness conta um episódio do falso, como na avaliação);
+  - `sucesso` = alvos ≥ 1;
+  - `train.log` com `reached_goals`/`success`.
+- **`FalsoGoto-v0`:** `eval.log` e `train.log` sem campos novos; `episodios_treino.csv` com os frames da curva e as
+  colunas de sucesso vazias; curva com as mesmas 8 colunas de antes.
+- **Notas:**
+  - A 1ª linha de `episodios_treino.csv` (frame 0, sem `info`) é o "episódio 0" artificial que o harness já grava
+    na curva no passo 0 (`done=True` inicial, recompensa `-inf`). Ela foi mantida para os dois arquivos se
+    cruzarem linha a linha.
+  - No `eval.log`, a avaliação do passo 1500 aparece com `step` 1600, porque os medidores de avaliação são gravados
+    no próximo `dump` do treino (comportamento anterior). O CSV usa o passo real (1500).
+  - Na conferência, duas checagens do roteiro erraram a ordem esperada (o mesmo deslocamento de 1 episódio). Os
+    dados estavam certos e não houve mudança de código.
+- Nenhum processo de teste sobrou.

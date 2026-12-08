@@ -15,7 +15,7 @@ Status: aprovado
   `success_rate`, `mean_reached_goals`, `reason_*` e grava `eval/episodios_<passo>.csv`; `SR` no console (R1, R2, R3, R5)
   - Verificação: `python tools/teste_sucesso.py --workspace` → `_step_env` devolve o mesmo de antes; `rodar_episodios`
     em 8 episódios do `FalsoGotoInfo-v0` → taxa 0,5, alvos 0,75, motivos 4/2/2; com `FalsoGoto-v0` → sem campos novos
-- [ ] T5 — Treino: `train/reached_goals`, `train/success` e `episodios_treino.csv` (`logger.py`:
+- [x] T5 — Treino: `train/reached_goals`, `train/success` e `episodios_treino.csv` (`logger.py`:
   `registrar_episodio_treino`, apagado com `retomar=False`) (R4, R5)
   - Verificação: `run_falso.py env=FalsoGotoInfo-v0 agent=td3 num_train_steps=3000 eval_freq=1500
     num_eval_episodes=8` → `eval.log` com os valores do T4 nas 3 avaliações; `eval/episodios_<passo>.csv` com 8 linhas;

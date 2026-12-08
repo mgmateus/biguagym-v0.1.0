@@ -52,6 +52,7 @@ class Workspace:
         self.retomado = False
         self._recomeco_sem_registro = False
         self._ultimo_info = None   # spec taxa-sucesso: info do último passo (reached_goals, termination_reason)
+        self._info_treino = None   # o mesmo, só do ambiente de treino (a avaliação sobrescreve o _ultimo_info)
 
         self.agent = self._build_agent(cfg)
 
@@ -165,6 +166,19 @@ class Workspace:
                               'sucesso': sucesso_mod.sucesso(res)})
         return episodios
 
+    def _registrar_sucesso_treino(self, step: int, truncado: bool) -> None:
+        """Fim de um episódio de treino (spec taxa-sucesso, R4): ``train/reached_goals`` e ``train/success`` (se o
+        ambiente informa) e uma linha em ``episodios_treino.csv``, com o mesmo ``frame`` da curva."""
+        res = sucesso_mod.resultado_info(self._info_treino, truncado=truncado)
+        ok = sucesso_mod.sucesso(res)
+        if res:
+            self.logger.log('train/reached_goals', res.get('alvos') or 0, step)
+            if ok is not None:
+                self.logger.log('train/success', float(ok), step)
+        self.logger.registrar_episodio_treino({'episodio': self.episode, 'frame': step,
+                                               'recompensa': self.episode_reward, 'alvos': res.get('alvos'),
+                                               'motivo': res.get('motivo'), 'sucesso': ok})
+
     def evaluate(self, max_average, step, record_path: str = None) -> tuple:
         eval_env = self._build_eval_env()
         try:
@@ -237,6 +251,7 @@ class Workspace:
                         self.logger.log('train/episode', self.episode, step)
                         self.logger.log('train/duration', duration, step)
                         self.logger.record_curve(self.episode, step, self.episode_reward, duration)
+                        self._registrar_sucesso_treino(step, truncated)
                         self.logger.dump(step)
                         self.episode += 1
 
@@ -266,6 +281,7 @@ class Workspace:
 
                 with self.logger.train_profiler.record("env_step"):
                     next_obs, reward_scalar, done, truncated = self._step_env(self.env, action)
+                self._info_treino = self._ultimo_info
                 self.logger.log('train/reward', reward_scalar, step)
                 self.episode_reward += reward_scalar
 
@@ -284,6 +300,7 @@ class Workspace:
             self.logger.log('train/max_reward', self.max_episode_reward, step)
             self.logger.log('train/episode', self.episode, step)
             self.logger.log('train/duration', duration, step)
+            self._registrar_sucesso_treino(step, truncated)
             self.logger.dump(step)
 
             self.logger.record_curve(self.episode, step, self.episode_reward, duration)

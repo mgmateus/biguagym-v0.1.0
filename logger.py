@@ -698,6 +698,10 @@ class Logger:
 
         self._train_mg = MetersGroup(self._log_path, 'train.log', formating=train_format, retomar=retomar)
         self._eval_mg  = MetersGroup(self._log_path, 'eval.log',  formating=COMMON_EVAL_FORMAT, retomar=retomar)
+        # spec taxa-sucesso (R4): uma linha por episódio de treino; como o train.log, recomeça num run novo
+        self.episodios_treino_path = os.path.join(self._log_path, 'episodios_treino.csv')
+        if os.path.exists(self.episodios_treino_path) and not retomar:
+            os.remove(self.episodios_treino_path)
 
         self.train_profiler  = ProfilerSession('train', log_path)
         self.eval_profiler   = ProfilerSession('eval',  log_path)
@@ -836,6 +840,12 @@ class Logger:
     def flush_curve(self):
         pd.DataFrame(self._curve).to_csv(self._curve_path, mode='a', header=False, index=False)
         self._curve = []
+
+    def registrar_episodio_treino(self, linha: dict) -> None:
+        """Acrescenta um episódio de treino a ``episodios_treino.csv`` (spec taxa-sucesso, R4). Gravado na hora; numa
+        retomada, as linhas depois do checkpoint são cortadas por ``checkpoint.cortar_episodios_treino``."""
+        import sucesso
+        sucesso.gravar_csv(self.episodios_treino_path, [linha], sucesso.COLUNAS_TREINO, acrescentar=True)
 
     # --- dump and save ---
 
