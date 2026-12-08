@@ -179,3 +179,7 @@ Com `TMPDIR` no scratchpad e `OMP_NUM_THREADS=4`, todos com saída 0:
 - **Achado:** no notebook, ~30 abas do Chrome em `anydesk.com/pt/encomendar`. O clique de reconexão do helper
   (`lab2.py`, ponto (1126, 667)) às vezes caía no botão "Subscribe..." da caixa "Session Closed", e não em "Retry".
   Nenhuma aba foi fechada por mim (o navegador é do usuário).
+- **14:04–15:40:** a reconexão ao lab ficou em "Connecting…", com `desk_rt_ipc_error`. Às ~15:37 a sessão do tcc
+  clicou em Retry e conectou por alguns segundos. A tela do lab mostrava alguém usando o PC (Google Agenda aberto),
+  e a sessão foi fechada pelo usuário remoto ("closed by the remote user"). Não reconecto sem falar com o usuário.
+  Os resultados da T10 ainda não foram lidos.
