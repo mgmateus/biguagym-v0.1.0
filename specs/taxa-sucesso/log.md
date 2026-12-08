@@ -160,3 +160,22 @@ Com `TMPDIR` no scratchpad e `OMP_NUM_THREADS=4`, todos com saída 0:
 | `tools/teste_retomada.sh`, cuprl + `FalsoGoto-v1` | OK (cuprl: alpha depois da retomada continua do checkpoint — checkpoint 0.09285, 1º depois 0.09240, init 0.1) |
 
 - Nenhum processo de teste sobrou.
+
+## 2026-12-08 — T10 (em andamento): avaliação no simulador real, no PC do lab
+- **Preparação no lab:** worktree `~/biguagym-taxa-sucesso` (`spec/taxa-sucesso`, `7182d0a`), com o submódulo em
+  `363e19a` clonado com `--reference` do clone existente. O repositório dos treinos (`~/biguagym-v0.1.0`, branch
+  `spec/retomada-treino`) não foi tocado.
+- **Modelos do Goto cancelado no cluster:**
+  - Extraídos do backup no login (`~/backup_goto_v1_1m_20261207/modelos`, só os `.pt` e o `eval.log`, 585 MB).
+  - Copiados com `scp` para `~/goto_modelos_cluster` no lab: `actor_best.pt` das seeds 0–4.
+- **12:45:** `tools/avaliar_sucesso.py --run <s0 do lab> --modelo best --episodios 20` em segundo plano
+  (`~/aval_s0_best.log`). Monitor de RAM e simuladores a cada 10 s em `~/aval_mem.log` (1 h): 3 simuladores (2
+  treinos + o script), ~4,8–5,2 GB disponíveis.
+- **Fila no lab** (um de cada vez, depois do s0): s1 do lab e depois s0–s4 do cluster, todos `best` com 20
+  episódios. Logs em `~/aval_s1_best.log` e `~/aval_cluster_s<k>_best.log`; `~/aval_fim.txt` marca o fim.
+- **12:52:** a sessão do AnyDesk caiu e a janela do AnyDesk foi fechada ao tentar reconectar, então a tela do lab
+  ficou inacessível daqui. Os resultados ainda não foram lidos. Os processos no lab rodam com `nohup` e não dependem
+  do AnyDesk.
+- **Achado:** no notebook, ~30 abas do Chrome em `anydesk.com/pt/encomendar`. O clique de reconexão do helper
+  (`lab2.py`, ponto (1126, 667)) às vezes caía no botão "Subscribe..." da caixa "Session Closed", e não em "Retry".
+  Nenhuma aba foi fechada por mim (o navegador é do usuário).
