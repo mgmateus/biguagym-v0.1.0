@@ -28,7 +28,7 @@ Status: aprovado
 - [x] T7 — `num_eval_episodes: 20` em `config/config.yaml` e `config/config.py` (R9)
   - Verificação: `grep num_eval_episodes config/config.*` → 20; run falso de 3000 passos sem `num_eval_episodes` na
     linha de comando → `eval/episodios_<passo>.csv` com 20 linhas
-- [ ] T8 — `tools/avaliar_sucesso.py` (configuração pelo caminho e `meta.json`, `Workspace` com logger mínimo,
+- [x] T8 — `tools/avaliar_sucesso.py` (configuração pelo caminho e `meta.json`, `Workspace` com logger mínimo,
   `best`/`last`/`checkpoint` com cópia dos pesos, `try/finally close()`, `resumo.json` + `episodios.csv` fora do run) (R7)
   - Verificação: no run do T5, `--modelo checkpoint|best|last --episodios 8` → taxa 0,5, alvos 0,75, motivos 4/2/2;
     `find <run> -newer <marca>` vazio; com `FalsoGoto-v1` + cuprl (`--modelo checkpoint`) → roda sem alocar o buffer

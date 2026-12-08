@@ -122,3 +122,29 @@
   - Run falso de 1000 passos (`FalsoGotoInfo-v0`, td3, `eval_freq=1000`), **sem** `num_eval_episodes` na linha de
     comando → saída 0. `eval/episodios_0.csv` e `episodios_999.csv` com 20 episódios cada; `success_rate` 0,5 (20 =
     5 voltas da tabela de 4).
+
+## 2026-12-08 — T8: `tools/avaliar_sucesso.py`
+- Script novo, como no design:
+  - agente, observação, ambiente e seed vêm do caminho do run; com `--modelo checkpoint`, confere o `meta.json`;
+  - compõe a configuração com Hydra (`agent.buffer_size=100`) e passa pelo `_resolve_env` do `run.py`;
+  - monta o `Workspace` com um logger mínimo e roda `rodar_episodios` dentro de `try/finally: env.close()`;
+  - copia os pesos (`best`, `last` ou `checkpoint/agente.pt`) para `<saida>/pesos/` antes de carregar;
+  - recusa uma pasta de saída dentro do run;
+  - grava `episodios.csv` e `resumo.json` (taxa, IC95%, alvos, motivos, recompensa, passo do checkpoint, data dos
+    pesos, commits, RSS máximo);
+  - seed do ambiente 1000 por padrão; `--video` e `--cpu` opcionais.
+- **Verificação no run do teste de retomada da T6** (`FalsoGotoInfo-v0`, td3, checkpoint do passo 2000), 8 episódios:
+
+| `--modelo` | Sucesso | Alvos | Motivos | Recompensa média | RSS máx. |
+|---|---|---|---|---|---|
+| checkpoint (passo 2000) | 4/8 = 50% (IC95% 21,5–78,5%) | 0,75 (máx. 2) | timeout 4, parede 2, obstaculo 2 | −0,744 | 860 MB |
+| best | 4/8 = 50% | 0,75 | 4/2/2 | −0,035 | 857 MB |
+| last | 4/8 = 50% | 0,75 | 4/2/2 | −0,505 | 857 MB |
+
+  - As recompensas diferentes mostram que cada modo carregou pesos diferentes. As taxas são iguais porque o
+    resultado do falso não depende da ação.
+  - `find <run> -newer <marca>` → 0 arquivos: nada foi escrito no run.
+- **CUPRL + `FalsoGoto-v1`** (run do teste T10 da `retomada-treino`, checkpoint com `buffer_size` 10000),
+  `--modelo checkpoint --episodios 3`:
+  - saída 0, "o ambiente não informa reached_goals/termination_reason: sem taxa de sucesso";
+  - RSS máximo de **1232 MB** (< 2 GB): o buffer de treino não foi alocado.
