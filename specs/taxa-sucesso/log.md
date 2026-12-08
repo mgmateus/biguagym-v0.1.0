@@ -11,3 +11,17 @@
 - `spec/taxa-sucesso` criada a partir da `spec/retomada-treino` (`28f92ec`), no worktree
   `.claude/worktrees/taxa-sucesso`. Submódulo em `363e19a`.
 - Verificação: `git branch --show-current` → `spec/taxa-sucesso`; `git merge-base --is-ancestor ccff5d8 HEAD` → 0.
+
+## 2026-12-08 — T2: `sucesso.py`
+- Novo `sucesso.py`:
+  - `resultado_info(info, truncado)`: escalar, lista, numpy ou tensor; motivo `None` + truncado → `"timeout"`;
+  - `sucesso(res)`: a definição do requirements;
+  - `wilson(k, n)`;
+  - `nome_motivo`;
+  - `resumo(episodios)`;
+  - `gravar_csv(caminho, linhas, colunas, acrescentar)`;
+  - `COLUNAS_EVAL` e `COLUNAS_TREINO`.
+- Novo `tools/teste_sucesso.py` (por enquanto só `--unidade`).
+- Verificação: `~/venv-biguagym/bin/python tools/teste_sucesso.py --unidade` → 18/18 `[ok]`.
+  - Wilson 10/20 = [0,299; 0,701].
+  - O resumo dos 4 episódios da tabela deu taxa 0,5, alvos 0,75 e motivos timeout 2 / parede 1 / obstaculo 1.

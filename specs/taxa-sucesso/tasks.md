@@ -4,7 +4,7 @@ Status: aprovado
 
 - [x] T1 — Branch `spec/taxa-sucesso` a partir de `spec/retomada-treino` (aprovado nos requisitos) e `log.md`
   - Verificação: `git branch --show-current` → `spec/taxa-sucesso`; `git merge-base --is-ancestor ccff5d8 HEAD` → 0
-- [ ] T2 — `sucesso.py`: `resultado_info`, `sucesso`, `resumo` (taxa, média de alvos, motivos, IC95% de Wilson),
+- [x] T2 — `sucesso.py`: `resultado_info`, `sucesso`, `resumo` (taxa, média de alvos, motivos, IC95% de Wilson),
   `gravar_csv` (R1, R2, R5)
   - Verificação: `python tools/teste_sucesso.py --unidade` → `info` escalar, numpy, tensor, sem chaves, com
     `"success"` e com `termination_reason=None` + truncado dão o resultado esperado; Wilson de 10/20 ≈ [0,30; 0,70]
