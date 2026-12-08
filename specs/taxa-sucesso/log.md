@@ -25,3 +25,16 @@
 - Verificação: `~/venv-biguagym/bin/python tools/teste_sucesso.py --unidade` → 18/18 `[ok]`.
   - Wilson 10/20 = [0,299; 0,701].
   - O resumo dos 4 episódios da tabela deu taxa 0,5, alvos 0,75 e motivos timeout 2 / parede 1 / obstaculo 1.
+
+## 2026-12-08 — T3: `FalsoGotoInfo-v0`
+- `tools/env_falso.py`:
+  - nova classe `FalsoGotoInfo` (herda `FalsoGoto` de estado), registrada como `FalsoGotoInfo-v0`;
+  - `TABELA_INFO` com 4 episódios: (200, 0, timeout, truncado), (120, 2, parede, terminado), (80, 0, obstaculo,
+    terminado), (200, 1, timeout, truncado);
+  - o `reached_goals` cresce ao longo do episódio e o `termination_reason` só aparece no último passo, como no Goto;
+  - `FalsoGoto-v0` e `FalsoGoto-v1` não mudaram.
+- `tools/teste_sucesso.py --falso`:
+  - 8 episódios do `gym.make('FalsoGotoInfo-v0')` iguais à tabela, duas voltas;
+  - motivo só no último passo;
+  - `FalsoGoto-v0` e `-v1` com as mesmas observações e recompensa de um `FalsoGoto` montado à mão (seed 7).
+- Verificação: 3/3 `[ok]`.

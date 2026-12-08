@@ -8,7 +8,7 @@ Status: aprovado
   `gravar_csv` (R1, R2, R5)
   - Verificação: `python tools/teste_sucesso.py --unidade` → `info` escalar, numpy, tensor, sem chaves, com
     `"success"` e com `termination_reason=None` + truncado dão o resultado esperado; Wilson de 10/20 ≈ [0,30; 0,70]
-- [ ] T3 — `FalsoGotoInfo-v0` em `tools/env_falso.py` (tabela de 4 episódios do design)
+- [x] T3 — `FalsoGotoInfo-v0` em `tools/env_falso.py` (tabela de 4 episódios do design)
   - Verificação: `python tools/teste_sucesso.py --falso` → 8 episódios com duração, `reached_goals` e
     `termination_reason` da tabela; `FalsoGoto-v0`/`-v1` sem mudança (mesmas obs com o mesmo `rng`)
 - [ ] T4 — `workspace.py`: `_step_env` guarda `_ultimo_info`; `rodar_episodios`; `evaluate` registra

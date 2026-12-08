@@ -86,7 +86,38 @@ def main():
 
 
 def falso():
-    print('[--] --falso ainda não implementado (T3)')
+    import gymnasium as gym
+    import env_falso
+    env = gym.make('FalsoGotoInfo-v0')
+    env.reset(seed=0)
+    vistos = []
+    for k in range(8):
+        if k:
+            env.reset()
+        t, alvos_max, fim = 0, 0, False
+        while not fim:
+            _, _, term, trunc, info = env.step(env.action_space.sample())
+            t += 1
+            alvos_max = max(alvos_max, info['reached_goals'])
+            fim = term or trunc
+            if not fim and info['termination_reason'] is not None:
+                chk('motivo só no último passo', False, f'ep {k} passo {t}')
+        vistos.append((t, info['reached_goals'], info['termination_reason'], trunc))
+    esperado = [tuple(l) for l in env_falso.TABELA_INFO] * 2
+    chk('FalsoGotoInfo-v0: 8 episódios seguem a tabela', vistos == esperado, str(vistos))
+    env.close()
+    # FalsoGoto-v0/-v1 sem mudança: as mesmas observações com o mesmo rng que um FalsoGoto montado à mão
+    for idd, pixel in (('FalsoGoto-v0', False), ('FalsoGoto-v1', True)):
+        e1, e2 = gym.make(idd), env_falso.FalsoGoto(pixel=pixel)
+        o1, _ = e1.reset(seed=7)
+        o2, _ = e2.reset(seed=7)
+        a = np.zeros(3, np.float32)
+        p1, r1, *_ = e1.step(a)
+        p2, r2, *_ = e2.step(a)
+        igual = (all(np.array_equal(o1[c], o2[c]) and np.array_equal(p1[c], p2[c]) for c in o1) if pixel
+                 else np.array_equal(o1, o2) and np.array_equal(p1, p2)) and r1 == r2
+        chk(f'{idd} sem mudança', igual)
+        e1.close()
 
 
 def workspace():
