@@ -148,3 +148,15 @@
   `--modelo checkpoint --episodios 3`:
   - saída 0, "o ambiente não informa reached_goals/termination_reason: sem taxa de sucesso";
   - RSS máximo de **1232 MB** (< 2 GB): o buffer de treino não foi alocado.
+
+## 2026-12-08 — T9: regressão
+Com `TMPDIR` no scratchpad e `OMP_NUM_THREADS=4`, todos com saída 0:
+
+| Teste | Resultado |
+|---|---|
+| `tools/teste_checkpoint.py --agente td3/sac/ddpg/cuprl` | OK nos 4 (equivalência bit a bit depois de salvar e carregar) |
+| `tools/teste_checkpoint.py --agente td3/cuprl --disco` | OK nos 2 |
+| `tools/teste_retomada.sh`, td3 + `FalsoGoto-v0` | OK |
+| `tools/teste_retomada.sh`, cuprl + `FalsoGoto-v1` | OK (cuprl: alpha depois da retomada continua do checkpoint — checkpoint 0.09285, 1º depois 0.09240, init 0.1) |
+
+- Nenhum processo de teste sobrou.

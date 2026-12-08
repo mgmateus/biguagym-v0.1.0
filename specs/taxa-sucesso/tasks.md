@@ -33,7 +33,7 @@ Status: aprovado
   - Verificação: no run do T5, `--modelo checkpoint|best|last --episodios 8` → taxa 0,5, alvos 0,75, motivos 4/2/2;
     `find <run> -newer <marca>` vazio; com `FalsoGoto-v1` + cuprl (`--modelo checkpoint`) → roda sem alocar o buffer
     de treino (RSS < 2 GB)
-- [ ] T9 — Regressão
+- [x] T9 — Regressão
   - Verificação: `tools/teste_checkpoint.py` (td3, sac, ddpg, cuprl, `--disco`) OK; `tools/teste_retomada.sh` td3 e
     cuprl OK; nenhum processo de teste sobrando
 - [ ] T10 — ⏱ Script no simulador real, no PC do lab, ao lado dos 2 treinos do Goto (R7, R8)
