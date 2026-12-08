@@ -183,3 +183,11 @@ Com `TMPDIR` no scratchpad e `OMP_NUM_THREADS=4`, todos com saída 0:
   clicou em Retry e conectou por alguns segundos. A tela do lab mostrava alguém usando o PC (Google Agenda aberto),
   e a sessão foi fechada pelo usuário remoto ("closed by the remote user"). Não reconecto sem falar com o usuário.
   Os resultados da T10 ainda não foram lidos.
+- **20:55 (leitura no lab):** o PC do lab reiniciou por volta das 15:03 (`uptime` às 20:57: `up 5:52`).
+  - **Avaliação:** `~/aval_s0_best.log` termina só com os avisos do simulador. A avaliação da seed 0 começou às 12:45
+    e não terminou em ~2h18 com 20 episódios, então pode ter travado (ainda não sei). Os outros logs da fila nem foram
+    criados.
+  - **Treinos:** nenhuma pasta `checkpoint*` em `treinos/goto_v1_1m_lab/s*`, porque o reinício veio antes do 1º
+    checkpoint (250k, previsto para ~18:30). O `best_models` da s0 é das 21:36 de 07/12.
+  - Os treinos do Goto no lab (seeds 0 e 1) e a fila de avaliações morreram no reinício. Nada foi relançado.
+  - **T10 continua aberta:** nenhuma taxa de sucesso real foi medida.
