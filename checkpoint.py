@@ -356,6 +356,24 @@ def cortar_curva(csv: str, seed: int, passo: int) -> int:
     return n
 
 
+def cortar_episodios_treino(csv: str, passo: int) -> int:
+    """Tira de ``episodios_treino.csv`` (spec taxa-sucesso) as linhas com ``frame > passo``, como ``cortar_curva``
+    (o arquivo é de um run só, então não filtra por seed). Devolve o nº de linhas tiradas; 0 se o arquivo não existe
+    (checkpoint gravado antes da spec)."""
+    import pandas as pd
+    if not os.path.isfile(csv) or os.path.getsize(csv) == 0:
+        return 0
+    df = pd.read_csv(csv)
+    fora = df['frame'] > passo
+    n = int(fora.sum())
+    if n:
+        tmp = csv + '.tmp'
+        df[~fora].to_csv(tmp, index=False)
+        _fsync_arquivo(tmp)
+        os.replace(tmp, csv)
+    return n
+
+
 def descartar(run_dir: str):
     """``resume=false``: move o checkpoint do run para ``checkpoint_descartado_<data>/`` (não apaga). Devolve o
     destino ou ``None``."""

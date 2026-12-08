@@ -92,3 +92,25 @@
   - Na conferência, duas checagens do roteiro erraram a ordem esperada (o mesmo deslocamento de 1 episódio). Os
     dados estavam certos e não houve mudança de código.
 - Nenhum processo de teste sobrou.
+
+## 2026-12-08 — T6: retomada
+- `checkpoint.py`: `cortar_episodios_treino(csv, passo)` tira as linhas com `frame > passo`, com arquivo temporário
+  + fsync + `os.replace`. Devolve 0 se o arquivo não existe (checkpoint anterior à spec).
+- `run.py`: depois de `cortar_curva` (só depois de uma carga bem-sucedida), chama `cortar_episodios_treino` no
+  `logger.episodios_treino_path`. A linha `[retomada]` ganhou `(N de episodios_treino.csv)` no fim (o prefixo que o
+  `teste_retomada.sh` procura não mudou).
+- **Queda e retomada:** `OMP_NUM_THREADS=4 ENV=FalsoGotoInfo-v0 DIR=.../ts6 bash tools/teste_retomada.sh`
+  → `teste_retomada: OK` (10/10).
+  - Queda no passo 2520, retomada do 2000, `3 de episodios_treino.csv` cortadas.
+  - `episodios_treino.csv` com 22 linhas, sem episódio repetido, frames crescentes e iguais aos da curva.
+- **Checkpoint antigo** (`t6b.sh` no scratchpad):
+  - Run td3 + `FalsoGoto-v0` com o código da `spec/retomada-treino` (worktree `retomada-treino`), morto com `kill -9`
+    logo depois do checkpoint do passo 2000 (sem `episodios_treino.csv`).
+  - O mesmo comando com o código novo → saída 0, `[retomada] seed 0: passo 2000`. Curva com 16 episódios, sem
+    repetição, até 2999. `episodios_treino.csv` criado na retomada, com as 5 linhas de 2200 a 2999.
+- **Tentativas inválidas, antes do script:**
+  - A 1ª usou o `FalsoGotoInfo-v0`, que o código antigo não tem, e o run antigo morreu ao montar o ambiente.
+  - As 2 seguintes rodaram direto no shell da ferramenta, onde o `setsid` bifurca e o `$!` não é o treino (o mesmo
+    problema da T11 da retomada). O run antigo seguiu até o fim, em paralelo com o novo, na mesma pasta.
+  - Refeito como script (`bash t6b.sh`).
+- Nenhum processo de teste sobrou.

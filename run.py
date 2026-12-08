@@ -218,8 +218,9 @@ class Experiment:
                     raise SystemExit(3)
                 # R3: só depois da carga dar certo (uma recusa não apaga nada)
                 n = checkpoint.cortar_curva(self.curves_path, idx, passo)
-                print(f'[retomada] seed {idx}: passo {passo} de {ck}; {n} linhas da curva depois dele descartadas',
-                      flush=True)
+                ne = checkpoint.cortar_episodios_treino(logger.episodios_treino_path, passo)   # spec taxa-sucesso, R6
+                print(f'[retomada] seed {idx}: passo {passo} de {ck}; {n} linhas da curva depois dele descartadas'
+                      f' ({ne} de episodios_treino.csv)', flush=True)
 
             workspace.train()
             hydra.core.global_hydra.GlobalHydra.instance().clear()

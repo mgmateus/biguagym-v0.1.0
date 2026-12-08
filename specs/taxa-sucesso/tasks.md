@@ -21,7 +21,7 @@ Status: aprovado
     num_eval_episodes=8` → `eval.log` com os valores do T4 nas 3 avaliações; `eval/episodios_<passo>.csv` com 8 linhas;
     `episodios_treino.csv` com os mesmos `frame` da curva e motivos ciclando; `train.log` com `reached_goals`/`success`.
     O mesmo com `env=FalsoGoto-v0` → sem campos novos, curva com as mesmas colunas
-- [ ] T6 — Retomada: `checkpoint.cortar_episodios_treino` chamado no `run.py` depois de `cortar_curva` (R6)
+- [x] T6 — Retomada: `checkpoint.cortar_episodios_treino` chamado no `run.py` depois de `cortar_curva` (R6)
   - Verificação: `ENV=FalsoGotoInfo-v0 DIR=... bash tools/teste_retomada.sh` → OK, e `episodios_treino.csv` sem
     episódio repetido, frames crescentes, linhas depois do passo 2000 cortadas. Retomar de um checkpoint gravado pelo
     código de `spec/retomada-treino` (worktree `retomada-treino`) com o código novo → roda até o fim
