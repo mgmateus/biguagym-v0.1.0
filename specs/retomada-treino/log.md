@@ -241,3 +241,21 @@ Teste parte 1 (`t12.sh`):
   - Nenhum processo de teste nem simulador sobrou.
 - **Cuidado anotado:** o `pkill -f "[f]ila_cluster.sh"` do roteiro de teste é largo. Antes de rodar, conferi que as únicas
   filas vivas eram as do teste.
+
+## 2026-12-07 — Goto 1M sai do cluster e vai para o PC do lab (pedido do usuário, fora das tarefas)
+- **Cluster:**
+  - O usuário pediu para cancelar o Goto do cluster e liberar os nós para a sessão "tcc".
+  - Antes, salvei os dados em `~/backup_goto_v1_1m_20261207/` no login: `cluster1.tar` com 478 MB (seeds 0–2) e
+    `cluster2.tar` com 323 MB (seeds 3–4). As seeds estavam em ~121–123 mil passos, sem checkpoint.
+  - `scancel 2751 2754` às ~17:45. Depois, nenhum processo meu nos nós e as GPUs com 0 MiB.
+- **Disco do lab:** estava 100% cheio, com 4,2 GB livres. Com o "Sim" do usuário, removi `~/.cache/pip` (14 GB) e
+  `~/.cache/uv` (11 GB) e rodei `conda clean -a`. O disco ficou com 23 GB livres. Nada do TCC foi tocado.
+- **Lançamento no lab:**
+  - Repositório do lab trocado para a branch `spec/retomada-treino` (`ccff5d8`), submódulo em `363e19a` (estava em `58674b3`,
+    sem o `close()` corrigido nem o `pixel_channels`).
+  - Comando: `STEPS=1000000 GPUS=0 SEEDS="0 1" BASE=~/biguagym-v0.1.0/treinos/goto_v1_1m_lab nohup setsid bash
+    treinos/cluster/lancar_goto_v1_5m.sh` às 21:34. `checkpoint_freq` padrão: 250 000.
+  - Só 2 seeds: no cluster1, 3 seeds usaram ~28 GB de RAM, e o lab tem 28 GB disponíveis.
+  - Às 21:42: 2 Holodeck (o da avaliação inicial fechou), 6,2 GB de VRAM, GPU a 78%, 8 GB de RAM em uso, `train.log` com
+    perdas. As seeds 2, 3 e 4 entram depois de medir a RAM com o buffer cheio (com `SEEDS="2"`).
+- Este lançamento é a 1ª verificação real do checkpoint (R1 do T14): o 1º checkpoint sai no passo 250 000.
