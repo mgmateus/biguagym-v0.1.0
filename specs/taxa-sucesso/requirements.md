@@ -1,4 +1,4 @@
-Status: rascunho
+Status: aprovado
 
 # taxa-sucesso — Requisitos
 
@@ -39,10 +39,23 @@ mostre a taxa de sucesso, sem mexer no treino em andamento.
 - Parar ou relançar os treinos em andamento: isso é decisão do usuário (ver "Impacto").
 
 ## Definição de sucesso de um episódio
-- Ambientes com `termination_reason == "success"` em algum passo: sucesso = o episódio terminou com `"success"`.
-- Goto (o episódio continua depois de cada alvo): sucesso = `reached_goals >= 1` no fim do episódio. Também é
-  registrado o número de alvos atingidos.
-- Ambientes sem `reached_goals` nem `termination_reason` no `info`: sem taxa de sucesso (campo ausente), sem erro.
+Decidida em 2026-12-08: o usuário pediu que eu escolhesse o melhor critério.
+- **Goto: sucesso = chegar ao 1º alvo (a menos de `RAIO_CHEGADA` = 0,4 m) antes de qualquer colisão e antes do fim do
+  tempo, ou seja, `reached_goals >= 1` no fim do episódio.**
+  - Como toda colisão (`contato`, `parede`, `altura`, `obstaculo`/pilar) termina o episódio, `reached_goals >= 1`
+    equivale a "chegou ao alvo sem colidir no caminho".
+  - É o critério padrão de navegação até um ponto (Anderson et al., 2018, "On Evaluation of Embodied Navigation
+    Agents": sucesso = parar a menos de um raio do alvo dentro do limite de passos), aplicado ao 1º alvo.
+  - Não uso "terminar o episódio sem colidir": depois de cada alvo o Goto sorteia outro e o episódio só acaba por
+    colisão ou tempo, então isso misturaria "não chegou" com "chegou a vários alvos e bateu depois".
+  - Métricas complementares, registradas junto:
+    - **média de alvos por episódio** (`mean_reached_goals`): a medida contínua do trabalho do Dranaju, com alvos
+      encadeados;
+    - **taxa de colisão** (episódios que acabaram em colisão, por tipo);
+    - **taxa de tempo esgotado**.
+- **Outros ambientes:** sucesso = o episódio terminou com `termination_reason == "success"`. Se o ambiente não tiver
+  `termination_reason`, vale `reached_goals >= 1`.
+- **Ambientes sem `reached_goals` nem `termination_reason` no `info`:** sem taxa de sucesso (campo ausente), sem erro.
 
 ## Requisitos
 - **R1** — QUANDO um passo de treino ou de avaliação devolver `info`, O SISTEMA DEVE guardar o `reached_goals` e o
@@ -66,6 +79,9 @@ mostre a taxa de sucesso, sem mexer no treino em andamento.
   carregar os pesos escolhidos, rodar N episódios em modo de avaliação e mostrar a taxa de sucesso (com IC95%), a
   média de alvos, a contagem de motivos e a recompensa média, além de gravar um CSV por episódio. Sem gravar nada
   dentro da pasta do run, e encerrando o simulador ao terminar.
+- **R9** — QUANDO um treino novo for lançado com a configuração padrão, O SISTEMA DEVE avaliar com 20 episódios
+  (`num_eval_episodes: 20` em `config/config.yaml` e `config/config.py`; decisão do usuário em 2026-12-08), para a
+  taxa sair em degraus de 5% e não de 20%.
 - **R8** — QUANDO o script rodar ao lado de treinos em andamento, O SISTEMA DEVE abrir um único simulador e não ler
   nem escrever arquivos que o treino esteja gravando (exceto ler os pesos e a configuração).
 
@@ -78,10 +94,14 @@ mostre a taxa de sucesso, sem mexer no treino em andamento.
 | R5 | o mesmo com `FalsoGoto-v0` (sem `info`) | `eval.log` e curva como hoje, sem erro |
 | R6 | `tools/teste_retomada.sh` com o ambiente que devolve `info` | `episodios_treino.csv` sem episódio repetido e com frames crescentes; retomada de checkpoint anterior à spec sem erro |
 | R7 | `tools/avaliar_sucesso.py --run <run do teste R2> --modelo checkpoint --episodios 5` | taxa, alvos e motivos iguais aos dos episódios injetados; CSV gravado fora do run |
+| R9 | `grep num_eval_episodes config/config.yaml` e um run falso sem `num_eval_episodes` na linha de comando | `20`; `eval/episodios_<passo>.csv` com 20 linhas |
 | R7, R8 (real) | no PC do lab, com os treinos rodando: `tools/avaliar_sucesso.py --run <run_0 do Goto> --modelo best --episodios 20` | roda com 1 simulador a mais, mostra a taxa; os treinos seguem (passos crescendo), e 0 simuladores do script sobram no fim |
 
 ## Impacto nos experimentos
 - Não muda ambientes, agentes, recompensas nem a curva: runs antigas e novas continuam comparáveis.
+- O R9 muda o número de episódios de avaliação dos runs novos (5 → 20). Isso deixa a média da avaliação mais estável,
+  mas não muda o treino. Nos treinos em andamento, ao relançar, é preciso passar `num_eval_episodes=20`: o
+  `conferir` da retomada só avisa sobre `eval_freq`, então convém confirmar no design que não recusa.
 - Só acrescenta campos ao `eval.log`/`train.log` e arquivos novos (`eval/episodios_*.csv`, `episodios_treino.csv`).
 - Para os treinos do Goto em andamento no lab (seeds 0 e 1, desde 2026-12-07 21:34) passarem a registrar o sucesso, é
   preciso pará-los depois de um checkpoint (o 1º sai no passo 250k), atualizar o código e relançar (retomam do
@@ -90,10 +110,8 @@ mostre a taxa de sucesso, sem mexer no treino em andamento.
   o agente em modo de avaliação (sem buffer) deve caber, mas será medido no teste real.
 
 ## Perguntas em aberto
-- A avaliação periódica roda 5 episódios (`num_eval_episodes: 5`): a taxa sai em degraus de 20%. Aumentar para 20 nos
-  próximos treinos (custa ~4× o tempo de cada avaliação, hoje ~3,5 min a cada 100k)? Ou manter 5 e usar o script
-  para números finais?
-- A definição de sucesso do Goto (pelo menos 1 alvo no episódio) serve para o artigo, ou o critério é outro (ex.:
-  N alvos, ou chegar sem colidir)?
-- A branch `spec/taxa-sucesso` parte de `spec/retomada-treino` (e não de `testes-ambientes`, como diz o CLAUDE.md),
-  porque mexe no mesmo `workspace.py` e precisa do Goto, que ainda não está na `testes-ambientes`. Tudo bem?
+Respondidas em 2026-12-08:
+- Avaliação periódica: subir para 20 episódios (R9). Custa ~4× o tempo de cada avaliação (~3,5 min → ~14 min a cada
+  100k passos por seed, ~2% do tempo de treino).
+- Critério de sucesso: escolhido por mim a pedido do usuário (ver "Definição de sucesso").
+- Branch `spec/taxa-sucesso` a partir da `spec/retomada-treino`: aprovado.
