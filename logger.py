@@ -409,6 +409,7 @@ COMMON_EVAL_FORMAT = [
     ('episode',        'EP', 'int'),
     ('mean_ep_reward', 'MR', 'float'),
     ('best_ep_reward', 'BR', 'float'),
+    ('success_rate',   'SR', 'float'),   # spec taxa-sucesso (0 no console quando o ambiente não informa)
     ('duration',       'D',  'time'),
 ]
 

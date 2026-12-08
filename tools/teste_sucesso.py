@@ -120,8 +120,87 @@ def falso():
         e1.close()
 
 
+class _Perfil:
+    def record(self, _nome):
+        import contextlib
+        return contextlib.nullcontext()
+
+
+class LoggerFalso:
+    """O que o ``evaluate``/``rodar_episodios`` usam do Logger: ``eval_dir``, ``eval_profiler``, ``log`` e
+    ``best_record``."""
+
+    def __init__(self, d):
+        self.eval_dir, self.eval_profiler, self.registros, self.best_record = d, _Perfil(), {}, None
+
+    def log(self, chave, valor, step, n=1):
+        self.registros[chave] = valor
+
+
+class AgenteFalso:
+    training = False
+
+    def train(self, modo=True):
+        self.training = modo
+
+    def act(self, obs, eval_mode=False, step=0):
+        return np.zeros(3, np.float32)
+
+
+def ws_falso(env_id, n, d):
+    from workspace import Workspace
+    ws = object.__new__(Workspace)   # só o que o evaluate usa (sem agente/simulador reais)
+    ws.agent, ws.logger, ws.num_eval_episodes = AgenteFalso(), LoggerFalso(d), n
+    ws.eval_env, ws.eval_env_kwargs, ws.seed, ws.episode, ws._ultimo_info = env_id, {}, 0, 0, None
+    return ws
+
+
 def workspace():
-    print('[--] --workspace ainda não implementado (T4)')
+    import csv
+    import gymnasium as gym
+    import env_falso  # noqa: F401
+    # R1: _step_env devolve o mesmo que antes (obs, recompensa, done, truncated de um env.step direto) e guarda o info
+    with tempfile.TemporaryDirectory() as d:
+        ws = ws_falso('FalsoGotoInfo-v0', 8, d)
+        e1, e2 = gym.make('FalsoGotoInfo-v0'), gym.make('FalsoGotoInfo-v0')
+        e1.reset(seed=3), e2.reset(seed=3)
+        iguais = True
+        for _ in range(130):
+            a = np.zeros(3, np.float32)
+            o1, r1, d1, t1 = ws._step_env(e1, a)
+            o2, r2, d2, t2, info = e2.step(a)
+            iguais &= np.array_equal(o1, o2) and r1 == r2 and d1 == d2 and t1 == t2 and ws._ultimo_info == info
+            if d1 or t1:
+                e1.reset(), e2.reset()
+        chk('_step_env: mesmo retorno de antes e _ultimo_info = info', iguais)
+
+        # R2, R3: evaluate com 8 episódios do FalsoGotoInfo-v0
+        ws.evaluate(-np.inf, 1500)
+        reg = ws.logger.registros
+        esperado = {'eval/success_rate': 0.5, 'eval/mean_reached_goals': 0.75, 'eval/reason_timeout': 4,
+                    'eval/reason_parede': 2, 'eval/reason_obstaculo': 2}
+        chk('evaluate: taxa 0,5, alvos 0,75, motivos 4/2/2', all(reg.get(k) == v for k, v in esperado.items()),
+            str({k: reg.get(k) for k in esperado}))
+        chk('evaluate: campos antigos', {'eval/mean_ep_reward', 'eval/best_ep_reward', 'eval/episode'} <= set(reg))
+        linhas = list(csv.DictReader(open(os.path.join(d, 'episodios_1500.csv'))))
+        # o _build_eval_env já faz um reset(seed=...) e cada episódio faz outro: o FalsoGotoInfo começa na 2ª linha
+        tab = [(str(p), str(a), m, str(s)) for p, a, m, s in
+               ([(120, 2, 'parede', True), (80, 0, 'obstaculo', False), (200, 1, 'timeout', True),
+                 (200, 0, 'timeout', False)] * 2)]
+        chk('eval/episodios_1500.csv: 8 linhas iguais à tabela',
+            [(l['passos'], l['alvos'], l['motivo'], l['sucesso']) for l in linhas] == tab
+            and all(l['passo'] == '1500' for l in linhas), str([(l['passos'], l['alvos'], l['motivo']) for l in linhas]))
+
+    # R5: ambiente sem info → sem campos novos e sem erro
+    with tempfile.TemporaryDirectory() as d:
+        ws = ws_falso('FalsoGoto-v0', 3, d)
+        ws.evaluate(-np.inf, 1500)
+        reg = ws.logger.registros
+        chk('FalsoGoto-v0: sem campos novos', not any(k.startswith(('eval/success', 'eval/reason', 'eval/mean_reached'))
+                                                      for k in reg) and 'eval/mean_ep_reward' in reg, str(sorted(reg)))
+        linhas = list(csv.DictReader(open(os.path.join(d, 'episodios_1500.csv'))))
+        chk('FalsoGoto-v0: CSV com 3 linhas e colunas de sucesso vazias',
+            len(linhas) == 3 and all(l['alvos'] == l['motivo'] == l['sucesso'] == '' for l in linhas))
 
 
 if __name__ == '__main__':

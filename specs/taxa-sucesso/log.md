@@ -38,3 +38,22 @@
   - motivo só no último passo;
   - `FalsoGoto-v0` e `-v1` com as mesmas observações e recompensa de um `FalsoGoto` montado à mão (seed 7).
 - Verificação: 3/3 `[ok]`.
+
+## 2026-12-08 — T4: avaliação com taxa de sucesso
+- `workspace.py`:
+  - `_step_env` guarda o `info` em `self._ultimo_info` (iniciado com `None` no `__init__`); o retorno não mudou.
+  - Novo `rodar_episodios(env, n, step, gravar_video=True)`: é o laço que estava no `evaluate`, mais o
+    `resultado_info`/`sucesso` de cada episódio.
+  - O `evaluate` chama `rodar_episodios` e registra, além dos campos antigos, `eval/success_rate`,
+    `eval/mean_reached_goals` e `eval/reason_<motivo>` (só quando o ambiente informa). Também grava
+    `eval/episodios_<passo>.csv`.
+- `logger.py`: `COMMON_EVAL_FORMAT` com `('success_rate', 'SR', 'float')` no console.
+- `tools/teste_sucesso.py --workspace` usa o `Workspace` real com agente e logger falsos (sem simulador):
+  - `_step_env` devolve o mesmo que um `env.step` direto (130 passos) e `_ultimo_info == info`;
+  - `evaluate` com 8 episódios do `FalsoGotoInfo-v0`: taxa 0,5, alvos 0,75, `reason_timeout` 4, `parede` 2,
+    `obstaculo` 2, mais os campos antigos; `episodios_1500.csv` com 8 linhas;
+  - `FalsoGoto-v0`, sem `info`: sem campos novos e sem erro; CSV com colunas de sucesso vazias.
+- Na 1ª execução uma checagem falhou, e o erro estava no teste. O `_build_eval_env` já faz um `reset(seed=...)` e cada
+  episódio faz outro, então o falso começa na 2ª linha da tabela. As contagens não mudam. Corrigi a ordem esperada
+  no teste; o código não mudou.
+- Verificação: `tools/teste_sucesso.py` (todos) → 27/27 `[ok]`.

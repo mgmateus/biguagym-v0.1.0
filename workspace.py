@@ -1,4 +1,5 @@
 import gc
+import os
 import time
 
 import torch
@@ -7,6 +8,7 @@ import numpy as np
 from omegaconf import OmegaConf
 
 import checkpoint
+import sucesso as sucesso_mod
 from src.agents.runner import make_runner
 
 
@@ -49,6 +51,7 @@ class Workspace:
         self.passo_inicial = 0
         self.retomado = False
         self._recomeco_sem_registro = False
+        self._ultimo_info = None   # spec taxa-sucesso: info do último passo (reached_goals, termination_reason)
 
         self.agent = self._build_agent(cfg)
 
@@ -115,7 +118,8 @@ class Workspace:
         return obs
 
     def _step_env(self, env, action) -> tuple:
-        next_obs, reward, done, truncated, _ = env.step(action)
+        next_obs, reward, done, truncated, info = env.step(action)
+        self._ultimo_info = info   # spec taxa-sucesso, R1: só guarda (o retorno não muda)
         done = done.cpu().item() if isinstance(done, torch.Tensor) else bool(np.asarray(done).reshape(-1)[0])
         truncated = truncated.cpu().item() if isinstance(truncated, torch.Tensor) else bool(np.asarray(truncated).reshape(-1)[0])
         reward_scalar = reward.cpu().item() if isinstance(reward, torch.Tensor) else float(np.asarray(reward).reshape(-1)[0])
@@ -125,40 +129,50 @@ class Workspace:
     # Evaluate
     # ------------------------------------------------------------------
 
-    def evaluate(self, max_average, step, record_path: str = None) -> tuple:
+    def rodar_episodios(self, env, n: int, step: int, gravar_video: bool = True) -> list:
+        """Roda ``n`` episódios em modo de avaliação e devolve um dict por episódio (``episodio``, ``recompensa``,
+        ``passos``, ``alvos``, ``motivo``, ``sucesso``). Usado pelo ``evaluate`` e pelo ``tools/avaliar_sucesso.py``
+        (spec taxa-sucesso)."""
         from utils import eval_mode as _eval_mode
+        episodios = []
+        for episode_num in range(n):
+            if gravar_video:
+                env.unwrapped.start_recording(f"{self.logger.eval_dir}/eval_{episode_num}.mp4")
+
+            obs = self._reset_env(env)
+            self._ultimo_info = None
+            episode_reward, passos = 0, 0
+            episode_over = truncated = False
+
+            while not episode_over:
+                with torch.no_grad(), _eval_mode(self.agent):
+                    with self.logger.eval_profiler.record("action_select"):
+                        action = self._select_action(obs, step, eval_mode=True)
+
+                with self.logger.eval_profiler.record("env_step"):
+                    obs, reward_scalar, episode_over, truncated = self._step_env(env, action)
+
+                env.unwrapped.render()
+                episode_over = episode_over or truncated
+                episode_reward += reward_scalar
+                passos += 1
+
+            if gravar_video:
+                env.unwrapped.stop_recording()
+            res = sucesso_mod.resultado_info(self._ultimo_info, truncado=truncated)
+            episodios.append({'episodio': episode_num, 'recompensa': episode_reward, 'passos': passos,
+                              'alvos': res.get('alvos'), 'motivo': res.get('motivo'),
+                              'sucesso': sucesso_mod.sucesso(res)})
+        return episodios
+
+    def evaluate(self, max_average, step, record_path: str = None) -> tuple:
         eval_env = self._build_eval_env()
         try:
-            all_ep_rewards = []
             start = time.time()
-        
-            steps = 0
-            for episode_num in range(self.num_eval_episodes):
-                eval_env.unwrapped.start_recording(f"{self.logger.eval_dir}/eval_{episode_num}.mp4")
-
-                obs = self._reset_env(eval_env)
-                episode_reward = 0
-                episode_over = False
-
-                while not episode_over:
-                    with torch.no_grad(), _eval_mode(self.agent):
-                        with self.logger.eval_profiler.record("action_select"):
-                            action = self._select_action(obs, step, eval_mode=True)
-
-                    with self.logger.eval_profiler.record("env_step"):
-                        obs, reward_scalar, episode_over, truncated = self._step_env(eval_env, action)
-
-                    eval_env.unwrapped.render()
-                    episode_over = episode_over or truncated
-                    episode_reward += reward_scalar
-                    steps += 1
-
-                steps = 0
-
-                eval_env.unwrapped.stop_recording()
-                all_ep_rewards.append(episode_reward)
+            episodios = self.rodar_episodios(eval_env, self.num_eval_episodes, step)
         finally:
             eval_env.close()   # R4: fecha o simulador de avaliação mesmo com exceção (spec vazamento-simulador)
+        all_ep_rewards = [e['recompensa'] for e in episodios]
         mean_ep_reward = float(np.mean(all_ep_rewards))
         best_id = int(np.argmax(all_ep_rewards))
         best_ep_reward = all_ep_rewards[best_id]
@@ -168,6 +182,17 @@ class Workspace:
         self.logger.log('eval/mean_ep_reward', mean_ep_reward, step)
         self.logger.log('eval/best_ep_reward', best_ep_reward, step)
         self.logger.log('eval/duration', time.time() - start, step)
+
+        # spec taxa-sucesso (R2, R3): taxa de sucesso, alvos e motivos, e um CSV por avaliação
+        r = sucesso_mod.resumo(episodios)
+        if r:
+            self.logger.log('eval/success_rate', r['success_rate'], step)
+            if 'mean_reached_goals' in r:
+                self.logger.log('eval/mean_reached_goals', r['mean_reached_goals'], step)
+            for motivo, k in r['motivos'].items():
+                self.logger.log('eval/' + sucesso_mod.nome_motivo(motivo), k, step)
+        sucesso_mod.gravar_csv(os.path.join(self.logger.eval_dir, f'episodios_{step}.csv'),
+                               [dict(e, passo=step) for e in episodios], sucesso_mod.COLUNAS_EVAL)
 
         if mean_ep_reward >= max_average:
             return True, mean_ep_reward
