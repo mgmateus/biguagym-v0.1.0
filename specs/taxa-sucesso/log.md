@@ -191,3 +191,17 @@ Com `TMPDIR` no scratchpad e `OMP_NUM_THREADS=4`, todos com saída 0:
     checkpoint (250k, previsto para ~18:30). O `best_models` da s0 é das 21:36 de 07/12.
   - Os treinos do Goto no lab (seeds 0 e 1) e a fila de avaliações morreram no reinício. Nada foi relançado.
   - **T10 continua aberta:** nenhuma taxa de sucesso real foi medida.
+
+## 2026-12-10 — Teste de velocidade do Goto no notebook (pedido do usuário: "E até quando ficaria se rodássemos no notebook?" → "Sim")
+- **Motivo:** o PC do lab ficou indisponível (outra pessoa usando, sem querer acesso remoto). Antes de propor o
+  notebook para o Goto 1M, medir a velocidade e a RAM com 2000 passos.
+- **Comando:** `~/venv-biguagym/bin/python run.py env=HydroneGotoPilares-v1 agent=cuprl num_train_steps=2000 runs=1
+  eval_freq=100000 num_eval_episodes=1 hydra/launcher=basic`. Monitoramento a cada 10 s em
+  `scratchpad/bench_nb/mem.log`.
+- **Resultado:** falhou ao abrir o ambiente, antes do simulador:
+  `biguasim.exceptions.NotFoundException: Package 'SkyDive' not found!`
+  (em `packagemanager.get_binary_path_for_package`).
+  - **Causa:** o notebook não tem mundos da 1.1.0: `~/.local/share/biguasim/1.1.0/worlds` está vazio, e o SkyDive de
+    21 GB é o da 1.0.0. O servidor de mundos só responde na rede da universidade, e o disco tem 9,8 GB livres (98%).
+- **Limpeza:** 0 processos do simulador. Removido o `curves/cuprl-pixel-HydroneGotoPilares_v1.csv` vazio que o run
+  criou. Nada foi instalado nem alterado.
