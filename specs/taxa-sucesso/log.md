@@ -205,3 +205,16 @@ Com `TMPDIR` no scratchpad e `OMP_NUM_THREADS=4`, todos com saída 0:
     21 GB é o da 1.0.0. O servidor de mundos só responde na rede da universidade, e o disco tem 9,8 GB livres (98%).
 - **Limpeza:** 0 processos do simulador. Removido o `curves/cuprl-pixel-HydroneGotoPilares_v1.csv` vazio que o run
   criou. Nada foi instalado nem alterado.
+
+## 2026-12-12 — Limpeza do disco do notebook (pedido do usuário: "pode limpar o que não for útil do armazenamento")
+- **Apagado:**
+  - `~/.local/share/biguasim/1.0.0/worlds/SkyDive.backup_20260821_045522` (1,5 GB) e `.../SkyDive_broken_biguasim_repack`
+    (1,4 GB). Eram duas cópias com `"name": "SkyDive"`, já anotadas no TESTES.md como risco (o `os.listdir` podia
+    escolher uma delas no lugar do SkyDive bom).
+  - `~/.cache/pip`.
+  - O instalador `opera-stable_*.deb` dos Downloads (o Opera já está instalado).
+- **Mantido:** `SkyDive` (1.0.0, 21 GB, usado pelo `~/biguasim` do notebook), `SkyDive_test` e `Hydrone`. O cache do
+  Chrome ficou, porque o Chrome estava aberto.
+- **Disco:** de 5,8 para 8,6 GB livres.
+- **Ainda bloqueia o treino no notebook:** o SkyDive 1.1.0. O notebook está na rede de casa (192.168.0.x) e não
+  alcança o servidor de mundos (10.228.0.40) nem o cluster (10.230.108.173).
