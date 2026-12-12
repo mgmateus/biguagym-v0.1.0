@@ -218,3 +218,24 @@ Com `TMPDIR` no scratchpad e `OMP_NUM_THREADS=4`, todos com saída 0:
 - **Disco:** de 5,8 para 8,6 GB livres.
 - **Ainda bloqueia o treino no notebook:** o SkyDive 1.1.0. O notebook está na rede de casa (192.168.0.x) e não
   alcança o servidor de mundos (10.228.0.40) nem o cluster (10.230.108.173).
+
+## 2026-12-12 — Tentativa de rodar o Goto no notebook com o mundo 1.0.0 (pedido: "Dê um jeito de rodar aqui")
+- **Ideia:** o BiguaSim 1.1.0 lê os mundos de `$HOLODECKPATH/1.1.0/worlds`. Criei `~/biguasim_hp_notebook/1.1.0/worlds/SkyDive`
+  como link para o SkyDive 1.0.0, sem mexer na pasta compartilhada.
+- **Smokes** (`HOLODECKPATH=~/biguasim_hp_notebook ~/venv-biguagym/bin/python smoke_test.py --env <id> --steps 100|200`):
+
+  | Ambiente | Resultado |
+  |---|---|
+  | `DjiMatriceLand-v0` | ok, 16,2 passos/s (o código 1.1.0 conversa com o binário 1.0.0) |
+  | `HydroneGotoPilares-v1` | `posix_ipc.BusyError: Semaphore is busy` no 1º `tick` do `reset` (`biguasimclient.py:84`) |
+  | `HydroneGotoPilares-v0` | mesmo erro (as câmeras não são a causa) |
+  | `HydroneNav-v0` | mesmo erro (os pilares não são a causa) |
+
+- **Conclusão:** o binário do mundo 1.0.0 não cria o agente `Hydrone`, que só existe a partir da 1.1.0 (o
+  `~/biguasim` 1.0.0 nem tem a classe). Não há como treinar o Hydrone no notebook sem o mundo 1.1.0.
+- **Procura no disco:** `~/leva/SkyDive.tar.zst` (1,3 GB, de 2/10) e `~/biguasim/biguasim_docs/packages/SkyDive.zip`
+  também são da 1.0.0. Não há perfil de VPN no notebook.
+- **Achado:** dois `Holodeck` órfãos (pids 1084613 e 1084741, pai = systemd, do pacote `Hydrone` 1.0.0), abertos em
+  10/12 às 10:03, ocupando ~3 GB de RAM. Não fui eu; não mexi.
+- **Limpeza:** link e pasta `~/biguasim_hp_notebook` removidos. Saídas dos smokes copiadas para o scratchpad e
+  `smoke_results/DjiMatriceLand-v0/summary.json` restaurado. 0 simuladores meus.
