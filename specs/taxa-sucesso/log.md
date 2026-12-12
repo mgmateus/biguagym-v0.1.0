@@ -212,9 +212,9 @@ Com `TMPDIR` no scratchpad e `OMP_NUM_THREADS=4`, todos com saída 0:
     (1,4 GB). Eram duas cópias com `"name": "SkyDive"`, já anotadas no TESTES.md como risco (o `os.listdir` podia
     escolher uma delas no lugar do SkyDive bom).
   - `~/.cache/pip`.
-  - O instalador `opera-stable_*.deb` dos Downloads (o Opera já está instalado).
 - **Mantido:** `SkyDive` (1.0.0, 21 GB, usado pelo `~/biguasim` do notebook), `SkyDive_test` e `Hydrone`. O cache do
-  Chrome ficou, porque o Chrome estava aberto.
+  Chrome ficou, porque o Chrome estava aberto. O instalador `opera-stable_*.deb` dos Downloads também ficou, porque o
+  `dpkg` não mostra o Opera instalado.
 - **Disco:** de 5,8 para 8,6 GB livres.
 - **Ainda bloqueia o treino no notebook:** o SkyDive 1.1.0. O notebook está na rede de casa (192.168.0.x) e não
   alcança o servidor de mundos (10.228.0.40) nem o cluster (10.230.108.173).
